@@ -8,7 +8,7 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Design tokens: the "Signal" look (chosen 2026-11-27, replacing the §4.2 palette; see CLAUDE.md). A deep
+ * Design tokens: the "Signal" look (chosen 2026-11-27, replacing the §4.2 palette; 
  * teal band and icon rail, a lime accent for the one main action, white cards on a pale teal-grey canvas.
  * Each token is a CSS custom property on :root, exposed to Tailwind through @theme so screens use the
  * utilities (bg-canvas, text-ink, bg-band, h-row, text-13) and never a raw hex value or pixel size.
