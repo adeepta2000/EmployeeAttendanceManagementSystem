@@ -25,7 +25,7 @@ type Props = {
 }
 
 /**
- * The application shell ("Signal" design): an 88px icon rail with one entry per menu group, and a teal
+ * The application shell ("Signal" design): an 80px icon rail with one entry per menu group, and a teal
  * band across the top holding the open group's screens as pills, the global search and the user menu.
  * Each screen's PageHeader continues the band below it, and the screen's cards overlap its lower edge.
  * On a phone the rail gives way to a menu button and a drawer.

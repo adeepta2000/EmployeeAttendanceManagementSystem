@@ -2,6 +2,7 @@
 
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
 import { useTranslations } from "next-intl"
+import type { ReactNode } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -14,9 +15,11 @@ type Props = {
   pageSizes: readonly number[]
   onPageChange: (page: number) => void
   onPageSizeChange: (size: number) => void
+  /** Shown between the count and the page controls, e.g. a screen's key, so it costs no row of its own. */
+  children?: ReactNode
 }
 
-export function Pagination({ page, pageSize, totalCount, totalPages, pageSizes, onPageChange, onPageSizeChange }: Props) {
+export function Pagination({ page, pageSize, totalCount, totalPages, pageSizes, onPageChange, onPageSizeChange, children }: Props) {
   const t = useTranslations("table.pagination")
   const from = totalCount === 0 ? 0 : (page - 1) * pageSize + 1
   const to = Math.min(page * pageSize, totalCount)
@@ -29,6 +32,7 @@ export function Pagination({ page, pageSize, totalCount, totalPages, pageSizes, 
       <p className="tabular" aria-live="polite">
         {t("showing", { from, to, total: totalCount })}
       </p>
+      {children}
       <div className="flex items-center gap-2">
         <label className="flex items-center gap-1">
           <span>{t("rowsPerPage")}</span>

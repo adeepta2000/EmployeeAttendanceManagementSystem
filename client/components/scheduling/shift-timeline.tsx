@@ -2,7 +2,7 @@
 
 import { MoonIcon } from "lucide-react"
 import { useTranslations } from "next-intl"
-import type { CSSProperties, ReactNode } from "react"
+import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
 
 import { MINUTES_PER_DAY, dayOffset, formatHours, formatTime, shiftDuration } from "@/lib/shift-time"
 import { cn } from "@/lib/utils"
@@ -77,14 +77,18 @@ export function ShiftTimeline({ shape }: { shape: ShiftShape }) {
   return (
     <div aria-hidden="true" className="select-none">
       {/* Start and end, above the bar. */}
-      <div className="relative h-4 text-12">
-        <Marker at={pct(start)} align="start" strong>
-          {t("start")} <Time minutes={start} />
-        </Marker>
-        <Marker at={pct(shiftEnd)} align="end" strong>
-          {t("end")} <Time minutes={shiftEnd} />
-        </Marker>
-      </div>
+      <MarkerRow className="h-4 text-12">
+        {(stacked) => (
+          <>
+            <Marker at={pct(start)} align="start" strong>
+              {t("start")} <Time minutes={start} />
+            </Marker>
+            <Marker at={pct(shiftEnd)} align="end" strong line={stacked ? 1 : 0}>
+              {t("end")} <Time minutes={shiftEnd} />
+            </Marker>
+          </>
+        )}
+      </MarkerRow>
 
       <div className="relative h-7">
         {/* The punch window: punches here are attributed to this shift. */}
@@ -121,18 +125,22 @@ export function ShiftTimeline({ shape }: { shape: ShiftShape }) {
       </div>
 
       {/* Where lateness and early-outs begin, below the bar. */}
-      <div className="relative h-4 text-12">
-        {graceIn > 0 && (
-          <Marker at={pct(start + graceIn)} align="start">
-            {t("lateAfter")} <Time minutes={start + graceIn} />
-          </Marker>
+      <MarkerRow className="h-4 text-12">
+        {(stacked) => (
+          <>
+            {graceIn > 0 && (
+              <Marker at={pct(start + graceIn)} align="start">
+                {t("lateAfter")} <Time minutes={start + graceIn} />
+              </Marker>
+            )}
+            {graceOut > 0 && (
+              <Marker at={pct(shiftEnd - graceOut)} align="end" line={stacked ? 1 : 0}>
+                {t("earlyBefore")} <Time minutes={shiftEnd - graceOut} />
+              </Marker>
+            )}
+          </>
         )}
-        {graceOut > 0 && (
-          <Marker at={pct(shiftEnd - graceOut)} align="end">
-            {t("earlyBefore")} <Time minutes={shiftEnd - graceOut} />
-          </Marker>
-        )}
-      </div>
+      </MarkerRow>
 
       {/* The hour axis, and the edges of the punch window. */}
       <div className="relative h-3 border-t border-rule text-12 text-ink-muted">
@@ -143,14 +151,18 @@ export function ShiftTimeline({ shape }: { shape: ShiftShape }) {
           </span>
         ))}
       </div>
-      <div className="relative mt-0.5 h-2.5 text-12 text-ink-muted">
-        <Marker at={pct(windowStart)} align="start" muted>
-          {t("windowFrom")} <Time minutes={windowStart} />
-        </Marker>
-        <Marker at={pct(windowEnd)} align="end" muted>
-          {t("windowUntil")} <Time minutes={windowEnd} />
-        </Marker>
-      </div>
+      <MarkerRow className="mt-0.5 h-2.5 text-12 text-ink-muted">
+        {(stacked) => (
+          <>
+            <Marker at={pct(windowStart)} align="start" muted>
+              {t("windowFrom")} <Time minutes={windowStart} />
+            </Marker>
+            <Marker at={pct(windowEnd)} align="end" muted line={stacked ? 1 : 0}>
+              {t("windowUntil")} <Time minutes={windowEnd} />
+            </Marker>
+          </>
+        )}
+      </MarkerRow>
 
       {crossesMidnight && <span className="sr-only">{t("crossesMidnight")}</span>}
     </div>
@@ -233,27 +245,67 @@ export function ShiftDayBar({ start, end, className }: { start: number; end: num
   )
 }
 
+/** One line of markers: the 16px line height of text-12 plus a little air. */
+const MARKER_LINE_PX = 20
+
+/**
+ * A row holding a pair of markers, the first reading rightwards from its point and the second leftwards
+ * from its own. In a narrow preview, or on a short shift, the two would run into each other, so the
+ * render function is told to drop the second to a line of its own. Their horizontal positions don't
+ * depend on the line, so measuring them never flips the answer back.
+ */
+function MarkerRow({ className, children }: { className?: string; children: (stacked: boolean) => ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [stacked, setStacked] = useState(false)
+
+  const measure = useCallback(() => {
+    const row = ref.current
+    if (!row) return
+    const [first, second] = Array.from(row.children)
+    setStacked(!!first && !!second && first.getBoundingClientRect().right + 8 > second.getBoundingClientRect().left)
+  }, [])
+
+  // Every render: the labels change as the form is typed into. Unchanged answers don't re-render.
+  useLayoutEffect(measure)
+  useLayoutEffect(() => {
+    const row = ref.current
+    if (!row) return
+    const observer = new ResizeObserver(measure)
+    observer.observe(row)
+    return () => observer.disconnect()
+  }, [measure])
+
+  return (
+    <div ref={ref} className={cn("relative", className)} style={stacked ? { marginBottom: MARKER_LINE_PX } : undefined}>
+      {children(stacked)}
+    </div>
+  )
+}
+
 function Marker({
   at,
   align,
   strong,
   muted,
+  line = 0,
   children,
 }: {
   at: string
   align: "start" | "end"
   strong?: boolean
   muted?: boolean
+  /** 1 puts it on a second line, below the first (see MarkerRow). */
+  line?: 0 | 1
   children: ReactNode
 }) {
   return (
     <span
       className={cn(
-        "absolute top-0 flex items-center gap-0.5 whitespace-nowrap",
+        "absolute flex items-center gap-0.5 whitespace-nowrap",
         align === "start" ? "border-l pl-0.5" : "-translate-x-full border-r pr-0.5",
         strong ? "border-brand font-semibold text-ink" : muted ? "border-ink-muted/50" : "border-brand/60 text-ink",
       )}
-      style={{ left: at }}
+      style={{ left: at, top: line * MARKER_LINE_PX }}
     >
       {children}
     </span>

@@ -33,7 +33,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
 
   return (
     <html lang={locale} className={`${inter.variable} ${outfit.variable} ${jetBrainsMono.variable}`}>
-      <body>
+      {/* Browser extensions (Grammarly's data-gr-* attributes, for one) write to <body> before React
+          hydrates. This ignores mismatches in body's own attributes only, not in anything inside it. */}
+      <body suppressHydrationWarning>
         <NextIntlClientProvider>
           <Providers>{children}</Providers>
         </NextIntlClientProvider>

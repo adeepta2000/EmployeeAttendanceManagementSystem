@@ -750,8 +750,8 @@
     },
     "roster": {
       "title": "Team roster",
-      "descriptionCompany": "Who works which shift, day by day. Drag across cells to select them, then assign a shift. Pick a department to work on one line at a time.",
-      "descriptionTeam": "Who in your team works which shift, day by day. Drag across cells to select them, then assign a shift.",
+      "descriptionCompany": "Who works which shift, day by day. Pick a department, select cells in the grid, then assign a shift.",
+      "descriptionTeam": "Who in your team works which shift, day by day. Select cells in the grid, then assign a shift.",
       "filters": "Department and period",
       "department": "Department",
       "allDepartments": "All departments",
@@ -772,6 +772,7 @@
       },
       "gridLabel": "Roster for {period}",
       "employee": "Employee",
+      "employeeCount": "{count, plural, one {# employee} other {# employees}}",
       "selectDate": "Select {date} for everyone",
       "selectEmployee": "Select every date for {name}",
       "defaultShift": "Default {code}",
@@ -801,8 +802,7 @@
         "deselect": "Clear the selection",
         "assigned": "{code} rostered for {employees, plural, one {# employee} other {# employees}} × {days, plural, one {# day} other {# days}}: {created} added, {updated} changed.",
         "cleared": "{removed, plural, =0 {Nothing to reset.} one {# date reset to the default.} other {# dates reset to the default.}}",
-        "joiningNote": "Dates before someone joined are skipped.",
-        "empty": "Nothing selected. Drag across cells, or use Shift+arrow keys."
+        "joiningNote": "Dates before someone joined are skipped."
       },
       "override": {
         "label": "Day type",
@@ -818,11 +818,12 @@
       "legend": {
         "label": "Roster key",
         "code": "Code",
-        "rostered": "Rostered for that date",
-        "default": "The employee's default shift",
+        "rostered": "Rostered for the date",
+        "default": "Default shift",
         "weeklyOff": "Weekly off",
         "holiday": "Holiday",
         "beforeJoining": "Before joining",
+        "howToLabel": "How to select cells",
         "howTo": "Drag, or Shift+arrows, to select. Click a date or a name for a whole column or row. Esc clears."
       },
       "bulk": {

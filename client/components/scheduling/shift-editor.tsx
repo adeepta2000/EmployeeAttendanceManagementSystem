@@ -148,10 +148,15 @@ export function ShiftEditor({ shift }: { shift?: Shift }) {
       {/* relative: the scroll area is the containing block of the sr-only text inside, so it can't
           stretch the page below the fold. */}
       <div className="relative z-10 -mt-7 min-h-0 flex-1 overflow-auto px-2 md:px-4">
-        {/* The preview stays in view while the fields below scroll. */}
-        <section aria-labelledby="shift-preview" className="sticky top-0 z-10 mb-2 rounded-card bg-surface px-3 pt-2 pb-1.5 shadow-card">
-          <div className="max-w-[960px]">
-            <div className="mb-1 flex flex-wrap items-baseline justify-between gap-1">
+        {/* From xl the preview sits to the right of the fields and stays in view while they scroll. On a
+            narrower screen there's no room beside them, so it sits above and scrolls away with them:
+            pinned there, it covered half of the form. */}
+        <div className="grid gap-2 pb-3 xl:grid-cols-[minmax(0,720px)_minmax(480px,1fr)] xl:items-start">
+          <section
+            aria-labelledby="shift-preview"
+            className="max-w-form rounded-card bg-surface px-3 pt-2 pb-1.5 shadow-card xl:sticky xl:top-0 xl:col-start-2 xl:row-start-1 xl:max-w-none"
+          >
+            <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
               <h2 id="shift-preview" className="font-heading text-20 font-semibold">
                 {t("preview")}
               </h2>
@@ -159,86 +164,86 @@ export function ShiftEditor({ shift }: { shift?: Shift }) {
             </div>
             <ShiftTimeline shape={shape} />
             <TimelineKey />
+          </section>
+
+          <div className="flex max-w-form min-w-0 flex-col gap-2 xl:col-start-1 xl:row-start-1">
+            <Section title={t("sections.identity")}>
+              {/* Inside the card: above it, the notice would sit on the band, where its red can't be read. */}
+              <FormAlert className="mb-2">{!canWrite ? t("readOnly") : null}</FormAlert>
+              <div className="grid grid-cols-[200px_1fr] gap-2">
+                <TextField control={control} name="code" label={t("fields.code")} description={t("hints.code")} mono required disabled={disabled} autoFocus={!shift} />
+                <TextField control={control} name="name" label={t("fields.name")} required disabled={disabled} />
+              </div>
+            </Section>
+
+            <Section title={t("sections.hours")} explain={<HoursExplainer shape={shape} />}>
+              <div className="grid grid-cols-3 gap-2">
+                <TextField control={control} name="startTime" label={t("fields.startTime")} type="time" mono required disabled={disabled} />
+                <TextField control={control} name="endTime" label={t("fields.endTime")} type="time" mono required disabled={disabled} />
+                <MinutesField control={control} name="breakMinutes" label={t("fields.breakMinutes")} disabled={disabled} />
+              </div>
+            </Section>
+
+            <Section title={t("sections.grace")} explain={<GraceExplainer shape={shape} />}>
+              <div className="grid grid-cols-2 gap-2">
+                <MinutesField
+                  control={control}
+                  name="graceInMinutes"
+                  label={t("fields.graceInMinutes")}
+                  description={t("hints.graceIn", { max: MAX_GRACE_MINUTES })}
+                  disabled={disabled}
+                />
+                <MinutesField
+                  control={control}
+                  name="graceOutMinutes"
+                  label={t("fields.graceOutMinutes")}
+                  description={t("hints.graceOut", { max: MAX_GRACE_MINUTES })}
+                  disabled={disabled}
+                />
+              </div>
+            </Section>
+
+            <Section title={t("sections.thresholds")} explain={<ThresholdExplainer shape={shape} />}>
+              <div className="grid grid-cols-2 gap-2">
+                <MinutesField
+                  control={control}
+                  name="fullDayMinutes"
+                  label={t("fields.fullDayMinutes")}
+                  description={t("hints.fullDay")}
+                  disabled={disabled}
+                />
+                <MinutesField
+                  control={control}
+                  name="halfDayThresholdMinutes"
+                  label={t("fields.halfDayThresholdMinutes")}
+                  description={t("hints.halfDay")}
+                  disabled={disabled}
+                />
+              </div>
+              <div className="mt-2">
+                <WorkedTimeScale shape={shape} />
+              </div>
+            </Section>
+
+            <Section title={t("sections.window")} explain={<WindowExplainer shape={shape} />}>
+              <div className="grid grid-cols-2 gap-2">
+                <MinutesField
+                  control={control}
+                  name="punchWindowBeforeMinutes"
+                  label={t("fields.punchWindowBeforeMinutes")}
+                  description={t("hints.windowBefore")}
+                  disabled={disabled}
+                />
+                <MinutesField
+                  control={control}
+                  name="punchWindowAfterMinutes"
+                  label={t("fields.punchWindowAfterMinutes")}
+                  description={t("hints.windowAfter")}
+                  disabled={disabled}
+                />
+              </div>
+            </Section>
           </div>
-        </section>
-
-        <div className="flex max-w-form flex-col gap-2 pb-3">
-          <FormAlert>{!canWrite ? t("readOnly") : null}</FormAlert>
-
-          <Section title={t("sections.identity")}>
-            <div className="grid grid-cols-[200px_1fr] gap-2">
-              <TextField control={control} name="code" label={t("fields.code")} description={t("hints.code")} mono required disabled={disabled} autoFocus={!shift} />
-              <TextField control={control} name="name" label={t("fields.name")} required disabled={disabled} />
-            </div>
-          </Section>
-
-          <Section title={t("sections.hours")} explain={<HoursExplainer shape={shape} />}>
-            <div className="grid grid-cols-3 gap-2">
-              <TextField control={control} name="startTime" label={t("fields.startTime")} type="time" mono required disabled={disabled} />
-              <TextField control={control} name="endTime" label={t("fields.endTime")} type="time" mono required disabled={disabled} />
-              <MinutesField control={control} name="breakMinutes" label={t("fields.breakMinutes")} disabled={disabled} />
-            </div>
-          </Section>
-
-          <Section title={t("sections.grace")} explain={<GraceExplainer shape={shape} />}>
-            <div className="grid grid-cols-2 gap-2">
-              <MinutesField
-                control={control}
-                name="graceInMinutes"
-                label={t("fields.graceInMinutes")}
-                description={t("hints.graceIn", { max: MAX_GRACE_MINUTES })}
-                disabled={disabled}
-              />
-              <MinutesField
-                control={control}
-                name="graceOutMinutes"
-                label={t("fields.graceOutMinutes")}
-                description={t("hints.graceOut", { max: MAX_GRACE_MINUTES })}
-                disabled={disabled}
-              />
-            </div>
-          </Section>
-
-          <Section title={t("sections.thresholds")} explain={<ThresholdExplainer shape={shape} />}>
-            <div className="grid grid-cols-2 gap-2">
-              <MinutesField
-                control={control}
-                name="fullDayMinutes"
-                label={t("fields.fullDayMinutes")}
-                description={t("hints.fullDay")}
-                disabled={disabled}
-              />
-              <MinutesField
-                control={control}
-                name="halfDayThresholdMinutes"
-                label={t("fields.halfDayThresholdMinutes")}
-                description={t("hints.halfDay")}
-                disabled={disabled}
-              />
-            </div>
-            <div className="mt-2">
-              <WorkedTimeScale shape={shape} />
-            </div>
-          </Section>
-
-          <Section title={t("sections.window")} explain={<WindowExplainer shape={shape} />}>
-            <div className="grid grid-cols-2 gap-2">
-              <MinutesField
-                control={control}
-                name="punchWindowBeforeMinutes"
-                label={t("fields.punchWindowBeforeMinutes")}
-                description={t("hints.windowBefore")}
-                disabled={disabled}
-              />
-              <MinutesField
-                control={control}
-                name="punchWindowAfterMinutes"
-                label={t("fields.punchWindowAfterMinutes")}
-                description={t("hints.windowAfter")}
-                disabled={disabled}
-              />
-            </div>
-          </Section>
         </div>
       </div>
 
@@ -475,15 +480,15 @@ function EditorSkeleton() {
         <Skeleton className="h-4.5 w-24 bg-band-hover" />
         <Skeleton className="mt-1 h-2 w-48 bg-band-hover" />
       </div>
-      <div className="relative z-10 -mt-7 px-2 md:px-4">
-        <div className="rounded-card bg-surface px-3 py-2 shadow-card">
-          <Skeleton className="h-[176px] max-w-[960px]" />
+      <div className="relative z-10 -mt-7 grid gap-2 px-2 md:px-4 xl:grid-cols-[minmax(0,720px)_minmax(480px,1fr)] xl:items-start">
+        <div className="max-w-form rounded-card bg-surface px-3 py-2 shadow-card xl:col-start-2 xl:row-start-1 xl:max-w-none">
+          <Skeleton className="h-[176px]" />
         </div>
-      </div>
-      <div className="flex max-w-form flex-col gap-2 px-2 py-2 md:px-4">
-        {[0, 1, 2].map((key) => (
-          <Skeleton key={key} className="h-16 rounded-card" />
-        ))}
+        <div className="flex max-w-form flex-col gap-2 xl:col-start-1 xl:row-start-1">
+          {[0, 1, 2].map((key) => (
+            <Skeleton key={key} className="h-16 rounded-card" />
+          ))}
+        </div>
       </div>
     </div>
   )

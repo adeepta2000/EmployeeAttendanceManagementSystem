@@ -1,7 +1,7 @@
 "use client"
 
 import { addDays, addMonths, eachDayOfInterval, endOfMonth, format, isValid, parseISO, startOfMonth } from "date-fns"
-import { CalendarRangeIcon, ChevronLeftIcon, ChevronRightIcon, MoonIcon, XIcon } from "lucide-react"
+import { CalendarRangeIcon, ChevronLeftIcon, ChevronRightIcon, InfoIcon, MoonIcon, XIcon } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react"
 import { toast } from "sonner"
@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useErrorText } from "@/lib/api/errors"
 import { useDepartments } from "@/lib/api/queries"
 import { useRosterMutations, useShifts, useTeamCalendar } from "@/lib/api/scheduling-queries"
@@ -99,6 +100,9 @@ export function TeamRoster() {
   const [anchor, setAnchor] = useState<Point | null>(null)
   const [cursor, setCursor] = useState<Point>({ r: 0, c: 0 })
   const dragging = useRef(false)
+  // The same, as state: the selection bar waits for the drag to end, so it never appears under the
+  // pointer and shrinks the grid mid-drag.
+  const [isDragging, setIsDragging] = useState(false)
   const gridRef = useRef<HTMLTableElement>(null)
   const selection = anchor ? toRect(anchor, cursor) : null
 
@@ -114,6 +118,7 @@ export function TeamRoster() {
   useEffect(() => {
     const stop = () => {
       dragging.current = false
+      setIsDragging(false)
     }
     window.addEventListener("pointerup", stop)
     window.addEventListener("pointercancel", stop)
@@ -132,8 +137,13 @@ export function TeamRoster() {
       if (!canWrite || event.button !== 0) return
       event.preventDefault()
       dragging.current = true
-      if (!event.shiftKey) setAnchor(point)
-      else setAnchor((current) => current ?? point)
+      if (!event.shiftKey) {
+        setAnchor(point)
+        setIsDragging(true)
+      } else {
+        // Shift+click extends the block the bar already describes: keep the bar up rather than flicker it.
+        setAnchor((current) => current ?? point)
+      }
       setCursor(point)
       focusCell(point)
     },
@@ -214,7 +224,8 @@ export function TeamRoster() {
         }
       />
 
-      <PagePanel>
+      {/* A floor under the grid: on a short window the page scrolls rather than squeeze it to a row. */}
+      <PagePanel className="min-h-[440px]">
       <div role="search" aria-label={t("filters")} className={panelToolbarClass}>
         <Select
           value={params.department ?? "all"}
@@ -268,7 +279,21 @@ export function TeamRoster() {
           ))}
         </div>
 
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center gap-1">
+          {canWrite && (
+            <>
+              {/* How to select: spelled out where the toolbar has room for it, a tooltip where it hasn't. */}
+              <p className="hidden max-w-[400px] text-right text-12 text-ink-muted min-[90rem]:block">{t("legend.howTo")}</p>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button variant="ghost" size="icon" aria-label={t("legend.howToLabel")} className="min-[90rem]:hidden">
+                    <InfoIcon aria-hidden="true" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent className="max-w-[320px]">{t("legend.howTo")}</TooltipContent>
+              </Tooltip>
+            </>
+          )}
           <DensityToggle />
         </div>
       </div>
@@ -291,13 +316,13 @@ export function TeamRoster() {
               calendar.isPlaceholderData && "opacity-60 transition-opacity",
             )}
           >
-            <thead className="sticky top-0 z-20 bg-surface">
+            <thead className="sticky top-0 z-20 bg-surface-muted">
               <tr>
                 <th
                   scope="col"
-                  className="sticky left-0 z-30 w-[232px] min-w-[232px] border-r border-b border-rule bg-surface px-1.5 text-left text-12 font-semibold text-ink-muted"
+                  className="sticky left-0 z-30 w-[232px] min-w-[232px] border-r border-b border-rule bg-surface-muted px-1.5 text-left text-12 font-semibold text-ink-muted"
                 >
-                  {t("employee")}
+                  {calendar.data ? t("employeeCount", { count: calendar.data.totalCount }) : t("employee")}
                 </th>
                 {dates.map((date, c) => {
                   const value = ymd(date)
@@ -366,20 +391,23 @@ export function TeamRoster() {
         </div>
       )}
 
-      {/* Always in the layout, so selecting never resizes the grid under the pointer mid-drag. */}
+      {/* Only there while cells are selected, and only once the drag is over: it takes its room from the
+          bottom of the grid, so appearing on pointer-down would cover the cells under the pointer. It stays
+          mounted while hidden, so the shift and day type chosen carry over to the next block. */}
       {canWrite && !calendar.isError && (
         <SelectionBar
           block={
-            selection && rows.length > 0
+            selection && rows.length > 0 && !isDragging
               ? { rows: rows.slice(selection.r1, selection.r2 + 1), from: ymd(dates[selection.c1]), to: ymd(dates[selection.c2]) }
               : null
           }
           shifts={shifts.data}
-          onDone={() => setAnchor(null)}
+          onDone={() => {
+            setAnchor(null)
+            focusCell(cursor)
+          }}
         />
       )}
-
-      <Legend />
 
       {calendar.data && calendar.data.totalCount > 0 && (
         <Pagination
@@ -390,7 +418,9 @@ export function TeamRoster() {
           pageSizes={PAGE_SIZES}
           onPageChange={(page) => setParams({ page })}
           onPageSizeChange={(pageSize) => setParams({ pageSize: pageSize as (typeof PAGE_SIZES)[number], page: 1 })}
-        />
+        >
+          <Legend />
+        </Pagination>
       )}
       </PagePanel>
 
@@ -610,7 +640,8 @@ function SkeletonRows({ count, columns, density, wide }: { count: number; column
 /**
  * What to do with the selected block: one shift and day type for all of it (POST rosters/assign), or
  * back to each employee's default (POST rosters/clear). Either is one request however large the block.
- * With nothing selected it says how to select, and its buttons wait.
+ * Hidden (but mounted) while nothing is selected. Teal with a lime Assign, like the band, so it reads as a
+ * mode the grid is in rather than another part of the page. Esc or the cross puts focus back on the grid.
  */
 function SelectionBar({
   block,
@@ -671,26 +702,34 @@ function SelectionBar({
     }
   }
 
+  const close = () => {
+    setError(null)
+    onDone()
+  }
+
   return (
     <section
       aria-label={t("label")}
+      data-surface="dark"
+      onKeyDown={(event) => {
+        // Only from the bar itself: an open select's list is portalled, and Esc there just closes the list.
+        if (event.key === "Escape" && event.currentTarget.contains(event.target as Node)) close()
+      }}
       className={cn(
-        "flex flex-col gap-1 border-t-2 bg-surface px-2 py-1.5",
-        block ? "border-brand bg-brand-soft/50" : "border-rule-soft",
+        "flex shrink-0 flex-col gap-1 bg-band px-2 py-1.5 animate-in duration-150 fade-in-0 slide-in-from-bottom-1",
+        !block && "hidden",
       )}
     >
       <div className="flex flex-wrap items-end gap-1">
-        <p className="mr-1 w-[180px] self-center text-14" aria-live="polite">
-          {block ? (
+        <p className="mr-1 flex min-w-[160px] flex-col self-center" aria-live="polite">
+          {block && (
             <>
-              <span className="font-semibold">{t("count", { employees: rows.length, days })}</span>{" "}
-              <span className="font-mono text-13 text-ink-muted">{range}</span>
+              <span className="text-14 font-semibold text-on-band">{t("count", { employees: rows.length, days })}</span>
+              <span className="font-mono text-13 text-on-band-muted">{range}</span>
             </>
-          ) : (
-            <span className="text-13 text-ink-muted">{t("empty")}</span>
           )}
         </p>
-        <label className="flex flex-col gap-0.25 text-12 text-ink-muted">
+        <label className="flex flex-col gap-0.25 text-12 text-on-band-muted">
           {t("shift")}
           <Select value={shiftId} onValueChange={setShiftId}>
             <SelectTrigger className="w-28" aria-label={t("shift")}>
@@ -705,7 +744,7 @@ function SelectionBar({
             </SelectContent>
           </Select>
         </label>
-        <label className="flex flex-col gap-0.25 text-12 text-ink-muted">
+        <label className="flex flex-col gap-0.25 text-12 text-on-band-muted">
           {tOverride("label")}
           <Select value={override} onValueChange={(value) => setOverride(value as OverrideChoice)}>
             <SelectTrigger className="w-24" aria-label={tOverride("label")}>
@@ -720,9 +759,15 @@ function SelectionBar({
             </SelectContent>
           </Select>
         </label>
-        <label className="flex min-w-16 flex-1 flex-col gap-0.25 text-12 text-ink-muted">
+        <label className="flex min-w-16 flex-1 flex-col gap-0.25 text-12 text-on-band-muted">
           {t("remarks")}
-          <Input value={remarks} onChange={(event) => setRemarks(event.target.value)} maxLength={300} placeholder={t("remarksPlaceholder")} />
+          <Input
+            value={remarks}
+            onChange={(event) => setRemarks(event.target.value)}
+            maxLength={300}
+            placeholder={t("remarksPlaceholder")}
+            className="text-on-band"
+          />
         </label>
         <Button onClick={() => run("assign")} disabled={!block || pending}>
           {assign.isPending && <Spinner />}
@@ -737,12 +782,13 @@ function SelectionBar({
           {clear.isPending && <Spinner />}
           {t("clear", { count: rostered })}
         </Button>
-        <Button variant="ghost" size="icon" onClick={onDone} disabled={!block} aria-label={t("deselect")}>
+        <Button variant="ghost" size="icon" onClick={close} disabled={!block} aria-label={t("deselect")}>
           <XIcon aria-hidden="true" />
         </Button>
       </div>
-      <FormAlert>{error}</FormAlert>
-      <p className="text-12 text-ink-muted">{tOverride(`hint.${override === "off" ? "off" : override === "working" ? "working" : "pattern"}`)} {t("joiningNote")}</p>
+      {/* White, so the danger red keeps its contrast on the teal. */}
+      <FormAlert className="bg-surface">{error}</FormAlert>
+      <p className="text-12 text-on-band-muted">{tOverride(`hint.${override === "off" ? "off" : override === "working" ? "working" : "pattern"}`)} {t("joiningNote")}</p>
     </section>
   )
 }
@@ -752,7 +798,7 @@ function Legend() {
   const off = AttendanceStatuses.weeklyOff
   const holiday = AttendanceStatuses.holiday
   return (
-    <ul aria-label={t("label")} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 border-t border-rule-soft bg-surface px-2 py-1 text-12 text-ink-muted">
+    <ul aria-label={t("label")} className="mr-auto flex flex-wrap items-center gap-x-2 gap-y-0.5 text-12 text-ink-muted">
       <li className="flex items-center gap-0.5">
         <span className="flex h-2.5 w-4 items-center justify-center rounded-sm border border-brand/40 bg-brand-soft font-semibold text-brand">
           {t("code")}
@@ -780,7 +826,6 @@ function Legend() {
         />
         {t("beforeJoining")}
       </li>
-      <li className="ml-auto">{t("howTo")}</li>
     </ul>
   )
 }
