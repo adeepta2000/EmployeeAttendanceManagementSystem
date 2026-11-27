@@ -21,6 +21,7 @@ import {
   PlayIcon,
   ScrollTextIcon,
   ShieldCheckIcon,
+  SlidersHorizontalIcon,
   TimerIcon,
   UsersIcon,
   type LucideIcon,
@@ -53,4 +54,16 @@ export const navIcons: Record<string, LucideIcon> = {
   users: ShieldCheckIcon,
   auditLog: HistoryIcon,
   settings: CogIcon,
+}
+
+/** Icons for the rail, by nav group id. */
+export const groupIcons: Record<string, LucideIcon> = {
+  home: LayoutDashboardIcon,
+  attendance: CalendarCheckIcon,
+  approvals: InboxIcon,
+  leave: PalmtreeIcon,
+  overtime: TimerIcon,
+  reports: FileSpreadsheetIcon,
+  setup: SlidersHorizontalIcon,
+  admin: ShieldCheckIcon,
 }

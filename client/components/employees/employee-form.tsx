@@ -272,7 +272,7 @@ export function EmployeeForm({ employee, title, description, tab, onTabChange, o
           </>
         }
         footer={
-          <div className="flex shrink-0 items-center gap-2 border-t border-rule bg-surface px-3 py-1.5">
+          <div className="flex shrink-0 items-center gap-2 border-t border-rule-soft bg-surface px-2 py-1.5 md:px-4">
             <div className="min-w-0 flex-1">
               <FormAlert>{formError}</FormAlert>
             </div>

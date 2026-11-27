@@ -49,7 +49,7 @@ export function ChangePasswordForm({ forced, next }: { forced: boolean; next: st
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-2">
       <div>
-        <h1 className="text-20 font-semibold">{t("title")}</h1>
+        <h1 className="font-heading text-30 font-semibold tracking-[-0.01em]">{t("title")}</h1>
         <p className="mt-0.5 text-14 text-ink-muted">{t("subtitle")}</p>
       </div>
 
@@ -93,7 +93,7 @@ export function ChangePasswordForm({ forced, next }: { forced: boolean; next: st
           {t("signOutInstead")}
         </SignOutButton>
       ) : (
-        <Link href={safeNextPath(next)} className="self-start text-14 text-brand underline-offset-4 hover:underline">
+        <Link href={safeNextPath(next)} className="self-start text-14 font-semibold text-brand underline-offset-4 hover:underline">
           {t("cancel")}
         </Link>
       )}

@@ -17,7 +17,7 @@ import {
 
 import { signOut } from "./sign-out-button"
 
-/** Who is signed in, as the top bar shows it. Null name: an account with no employee record. */
+/** Who is signed in, as the band shows it. Null name: an account with no employee record. */
 export type ShellUser = { name: string | null; employeeCode: string | null; employeeId: string | null }
 
 export function UserMenu({ userPromise }: { userPromise: Promise<ShellUser> }) {
@@ -29,15 +29,15 @@ export function UserMenu({ userPromise }: { userPromise: Promise<ShellUser> }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="h-5 max-w-[240px] gap-1 px-1" aria-label={t("menuLabel", { name })}>
+        <Button variant="ghost" className="h-5 max-w-[240px] gap-1 px-0.5" aria-label={t("menuLabel", { name })}>
           <span
             aria-hidden="true"
-            className="grid size-3.5 shrink-0 place-items-center rounded-full bg-brand-soft text-12 font-semibold text-brand"
+            className="grid size-4 shrink-0 place-items-center rounded-full bg-lime text-12 font-bold text-lime-ink"
           >
             {initials(name)}
           </span>
-          <span className="hidden truncate text-14 sm:inline">{name}</span>
-          <ChevronDownIcon aria-hidden="true" className="text-ink-muted" />
+          <span className="hidden truncate text-14 2xl:inline">{name}</span>
+          <ChevronDownIcon aria-hidden="true" className="text-on-band-muted" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-30">
@@ -71,7 +71,7 @@ export function UserMenu({ userPromise }: { userPromise: Promise<ShellUser> }) {
 }
 
 export function UserMenuFallback() {
-  return <span className="size-3.5 animate-pulse rounded-full bg-canvas" aria-hidden="true" />
+  return <span className="size-4 animate-pulse rounded-full bg-band-hover" aria-hidden="true" />
 }
 
 function initials(name: string): string {

@@ -9,7 +9,7 @@ import { z } from "zod"
 
 import { DensityToggle } from "@/components/data-table/density-toggle"
 import { FormAlert } from "@/components/forms/form-alert"
-import { PageHeader } from "@/components/page-header"
+import { PageHeader, panelToolbarClass } from "@/components/page-header"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -37,7 +37,7 @@ export function OrgStructureHeader() {
   const pathname = usePathname()
   return (
     <PageHeader title={t("title")} description={t("description")}>
-      <nav aria-label={t("title")} className="-mb-px flex gap-2">
+      <nav aria-label={t("title")} className="flex gap-0.5">
         {TABS.map((tab) => {
           const active = pathname.startsWith(tab.href)
           return (
@@ -46,8 +46,8 @@ export function OrgStructureHeader() {
               href={tab.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex h-5 items-center border-b-2 px-0.5 text-14 font-medium",
-                active ? "border-brand text-brand" : "border-transparent text-ink-muted hover:text-ink",
+                "flex h-4.5 items-center rounded-full px-1.75 text-14 font-medium transition-colors",
+                active ? "bg-on-band font-semibold text-ink" : "text-on-band-soft hover:bg-band-hover hover:text-on-band",
               )}
             >
               {t(`tabs.${tab.key}`)}
@@ -104,7 +104,7 @@ export function MasterDataToolbar({
 }) {
   const t = useTranslations("org.toolbar")
   return (
-    <div role="search" aria-label={t("label")} className="flex flex-wrap items-center gap-1 border-b border-rule bg-surface px-3 py-1">
+    <div role="search" aria-label={t("label")} className={panelToolbarClass}>
       <div className="relative w-full max-w-[280px]">
         <SearchIcon aria-hidden="true" className="pointer-events-none absolute top-1/2 left-1 size-2 -translate-y-1/2 text-ink-muted" />
         <Input

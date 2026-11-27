@@ -10,7 +10,7 @@ import { DataTable } from "@/components/data-table/data-table"
 import { DensityToggle } from "@/components/data-table/density-toggle"
 import { Pagination } from "@/components/data-table/pagination"
 import { FormAlert } from "@/components/forms/form-alert"
-import { PageHeader } from "@/components/page-header"
+import { PageHeader, PagePanel, panelToolbarClass } from "@/components/page-header"
 import { useSession } from "@/components/shell/session-context"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -189,7 +189,8 @@ export function EmployeeList() {
         }
       />
 
-      <div role="search" aria-label={t("filters.label")} className="flex flex-wrap items-center gap-1 border-b border-rule bg-surface px-3 py-1">
+      <PagePanel>
+      <div role="search" aria-label={t("filters.label")} className={panelToolbarClass}>
         <SearchBox value={params.search} onChange={(search) => setFilter({ search }, true)} />
         <FilterSelect
           label={t("filters.department")}
@@ -301,6 +302,7 @@ export function EmployeeList() {
           onPageSizeChange={(pageSize) => setParams({ pageSize, page: 1 })}
         />
       )}
+      </PagePanel>
     </div>
   )
 }

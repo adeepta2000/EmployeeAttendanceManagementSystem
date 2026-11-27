@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl"
 import type { ReactNode } from "react"
 import { z } from "zod"
 
-import { PageHeader } from "@/components/page-header"
+import { CardTitle, PageHeader } from "@/components/page-header"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useUrlState } from "@/lib/use-url-state"
 import { cn } from "@/lib/utils"
@@ -66,15 +66,16 @@ export function EmployeeFrame({
       className="flex h-full flex-col gap-0"
     >
       <PageHeader title={title} description={description} actions={actions}>
-        <TabsList variant="line" className="-mb-px h-auto gap-2 p-0">
+        <TabsList className="h-auto gap-0.5 bg-transparent p-0">
           {EMPLOYEE_TABS.map((value) => (
             <TabsTrigger
               key={value}
               value={value}
               disabled={disabledTabs.includes(value)}
               className={cn(
-                "h-5 flex-none rounded-none border-0 border-b-2 border-transparent px-0.5 text-14 text-ink-muted after:hidden",
-                "data-active:border-brand data-active:text-brand data-active:shadow-none",
+                "h-4.5 flex-none rounded-full border-0 px-1.75 text-14 font-medium text-on-band-soft not-data-active:hover:bg-band-hover not-data-active:hover:text-on-band",
+                "data-active:bg-on-band data-active:font-semibold data-active:text-ink data-active:hover:text-ink group-data-[variant=default]/tabs-list:data-active:shadow-none",
+                "disabled:text-on-band-muted disabled:opacity-60",
               )}
             >
               {t(`tabs.${value}`)}
@@ -88,7 +89,8 @@ export function EmployeeFrame({
         </TabsList>
       </PageHeader>
 
-      <div className="min-h-0 flex-1 overflow-auto px-3 py-3">
+      {/* Overlaps the band like a PagePanel; the cards scroll up over it. */}
+      <div className="relative z-10 -mt-7 min-h-0 flex-1 overflow-auto px-2 pb-3 md:px-4">
         <div className="max-w-form">
           <TabsContent value="profile" forceMount className="data-[state=inactive]:hidden">
             {profile}
@@ -114,9 +116,9 @@ export function EmployeeFrame({
 /** A tab whose module isn't built yet: says what will be here and where it comes from. */
 function ComingLater({ icon, title, body }: { icon: ReactNode; title: string; body: string }) {
   return (
-    <div className="flex flex-col items-start gap-1 rounded-md border border-dashed border-rule bg-surface p-3 text-ink-muted [&_svg]:size-3">
+    <div className="flex flex-col items-start gap-1 rounded-card border border-dashed border-rule bg-surface p-3 text-ink-muted shadow-card [&_svg]:size-3">
       {icon}
-      <h2 className="text-16 font-semibold text-ink">{title}</h2>
+      <CardTitle>{title}</CardTitle>
       <p className="text-14">{body}</p>
     </div>
   )
@@ -125,8 +127,8 @@ function ComingLater({ icon, title, body }: { icon: ReactNode; title: string; bo
 /** A labelled group of fields or values inside a tab. */
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="mb-3 rounded-md border border-rule bg-surface p-3">
-      <h2 className="mb-2 text-16 font-semibold">{title}</h2>
+    <section className="mb-2 rounded-card bg-surface p-3 shadow-card">
+      <CardTitle className="mb-2">{title}</CardTitle>
       {children}
     </section>
   )

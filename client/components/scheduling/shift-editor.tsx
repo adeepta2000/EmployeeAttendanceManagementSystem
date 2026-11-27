@@ -147,12 +147,12 @@ export function ShiftEditor({ shift }: { shift?: Shift }) {
 
       {/* relative: the scroll area is the containing block of the sr-only text inside, so it can't
           stretch the page below the fold. */}
-      <div className="relative min-h-0 flex-1 overflow-auto">
+      <div className="relative z-10 -mt-7 min-h-0 flex-1 overflow-auto px-2 md:px-4">
         {/* The preview stays in view while the fields below scroll. */}
-        <section aria-labelledby="shift-preview" className="sticky top-0 z-10 border-b border-rule bg-surface px-3 pt-2 pb-1.5">
+        <section aria-labelledby="shift-preview" className="sticky top-0 z-10 mb-2 rounded-card bg-surface px-3 pt-2 pb-1.5 shadow-card">
           <div className="max-w-[960px]">
             <div className="mb-1 flex flex-wrap items-baseline justify-between gap-1">
-              <h2 id="shift-preview" className="text-14 font-semibold">
+              <h2 id="shift-preview" className="font-heading text-20 font-semibold">
                 {t("preview")}
               </h2>
               <Summary shape={shape} />
@@ -162,7 +162,7 @@ export function ShiftEditor({ shift }: { shift?: Shift }) {
           </div>
         </section>
 
-        <div className="flex max-w-form flex-col gap-3 px-3 py-3">
+        <div className="flex max-w-form flex-col gap-2 pb-3">
           <FormAlert>{!canWrite ? t("readOnly") : null}</FormAlert>
 
           <Section title={t("sections.identity")}>
@@ -242,7 +242,7 @@ export function ShiftEditor({ shift }: { shift?: Shift }) {
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center gap-2 border-t border-rule bg-surface px-3 py-1.5">
+      <div className="flex shrink-0 items-center gap-2 border-t border-rule-soft bg-surface px-2 py-1.5 md:px-4">
         <div className="min-w-0 flex-1">
           <FormAlert>{formError}</FormAlert>
         </div>
@@ -317,10 +317,10 @@ function MinutesField({
 
 function Section({ title, explain, children }: { title: string; explain?: ReactNode; children: ReactNode }) {
   return (
-    <section className="rounded-md border border-rule bg-surface p-3">
-      <h2 className="mb-2 text-16 font-semibold">{title}</h2>
+    <section className="rounded-card bg-surface p-3 shadow-card">
+      <h2 className="mb-2 font-heading text-20 font-semibold">{title}</h2>
       {children}
-      {explain && <div className="mt-2 rounded-md bg-canvas px-1.5 py-1 text-13 text-ink [&_p+p]:mt-0.5">{explain}</div>}
+      {explain && <div className="mt-2 rounded-md bg-surface-muted px-1.5 py-1.25 text-13 text-ink [&_p+p]:mt-0.5">{explain}</div>}
     </section>
   )
 }
@@ -471,16 +471,18 @@ function BackToShifts() {
 function EditorSkeleton() {
   return (
     <div aria-hidden="true" className="flex flex-col">
-      <div className="border-b border-rule bg-surface px-3 py-2">
-        <Skeleton className="h-3 w-24" />
-        <Skeleton className="mt-1 h-2 w-48" />
+      <div className="bg-band px-2 pt-2 pb-10 md:px-4">
+        <Skeleton className="h-4.5 w-24 bg-band-hover" />
+        <Skeleton className="mt-1 h-2 w-48 bg-band-hover" />
       </div>
-      <div className="border-b border-rule bg-surface px-3 py-2">
-        <Skeleton className="h-[176px] max-w-[960px]" />
+      <div className="relative z-10 -mt-7 px-2 md:px-4">
+        <div className="rounded-card bg-surface px-3 py-2 shadow-card">
+          <Skeleton className="h-[176px] max-w-[960px]" />
+        </div>
       </div>
-      <div className="flex max-w-form flex-col gap-3 px-3 py-3">
+      <div className="flex max-w-form flex-col gap-2 px-2 py-2 md:px-4">
         {[0, 1, 2].map((key) => (
-          <Skeleton key={key} className="h-16" />
+          <Skeleton key={key} className="h-16 rounded-card" />
         ))}
       </div>
     </div>

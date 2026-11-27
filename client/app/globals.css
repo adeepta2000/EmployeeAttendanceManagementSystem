@@ -2,28 +2,45 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-/* The app has one light theme (§4.2). shadcn's dark: classes apply only under a .dark class, which is
-   never set, so they stay inert instead of following the OS colour scheme. */
+/* The app has one light theme. shadcn's dark: classes apply only under a .dark class, which is never set,
+   so they stay inert instead of following the OS colour scheme. The teal band and icon rail are not a dark
+   theme: they are dark surfaces inside the light one, scoped with data-surface="dark" (below). */
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Design tokens (spec §4.2). Each token is a CSS custom property on :root, exposed to Tailwind through
- * @theme so later phases use the utilities (bg-canvas, text-ink, text-present, h-row, text-13) and never
- * a raw hex value or pixel size.
+ * Design tokens: the "Signal" look (chosen 2026-11-27, replacing the §4.2 palette; see CLAUDE.md). A deep
+ * teal band and icon rail, a lime accent for the one main action, white cards on a pale teal-grey canvas.
+ * Each token is a CSS custom property on :root, exposed to Tailwind through @theme so screens use the
+ * utilities (bg-canvas, text-ink, bg-band, h-row, text-13) and never a raw hex value or pixel size.
  *
  * Status colours are data, not decoration: use them only to show an attendance status, always next to
- * its letter code (lib/status.ts, components/status-pill.tsx). Errors and destructive actions use
- * --danger, which is deliberately a different red from --absent.
+ * its letter code (lib/status.ts, components/status-pill.tsx). The lime accent and the teal brand are
+ * deliberately not status hues. Errors and destructive actions use --danger, a different red from --absent.
  */
 :root {
-  /* Palette: an industrial, low-chroma base, so status colours are the only saturated things on screen. */
+  /* Palette: low-chroma teal greys, so status colours stay the saturated things on screen. */
   --surface: #ffffff; /* cards, table rows */
-  --canvas: #f5f6f8; /* page background */
-  --ink: #14181f; /* primary text */
-  --ink-muted: #5c6675; /* secondary text, column headers */
-  --rule: #e1e5ea; /* borders, dividers */
-  --brand: #1b4d8f; /* deep industrial blue: nav, primary actions */
-  --brand-soft: #e8f0fb; /* selected rows, active nav */
+  --surface-muted: #f6f9fa; /* table headers, read-only value tiles, inset panels */
+  --canvas: #eef3f4; /* page background */
+  --ink: #0b2a30; /* primary text */
+  --ink-muted: #4f6b72; /* secondary text, column headers (5.7:1 on white) */
+  --rule: #d5e0e3; /* borders, inputs */
+  --rule-soft: #e5ecee; /* row and section dividers */
+  --brand: #0b3b44; /* deep teal: primary buttons on light surfaces, selection, active states */
+  --brand-soft: #e3eef0; /* selected rows, hovered nav */
+
+  /* The band (top bar + page header) and the icon rail. */
+  --band: #0b3b44;
+  --rail: #072930;
+  --on-band: #ffffff;
+  --on-band-soft: #cfe1e4; /* secondary text on the band */
+  --on-band-muted: #a7c4c9; /* tertiary text on the band (6.6:1) */
+  --band-line: rgb(255 255 255 / 0.18); /* borders on the band */
+  --band-hover: rgb(255 255 255 / 0.1);
+
+  /* The accent: the band's one main action, the active rail item, focus on dark surfaces. */
+  --accent-lime: #c6f432;
+  --accent-lime-ink: #0b2a30;
 
   /* Status colours (letter codes in lib/status.ts). */
   --present: #0f7b4f;
@@ -34,21 +51,25 @@
   --holiday: #0e7490;
   --overtime: #b8500f;
 
-  /* Not in §4.2: form errors and destructive actions need a red that isn't the "absent" status. */
+  /* Not a status: form errors and destructive actions need a red that isn't the "absent" status. */
   --danger: #b42318;
 
-  /* Layout (§4.2, §4.3): 8px spacing base; every size below is a multiple of it. */
+  /* Layout: 8px spacing base; every size below is a multiple of it. */
   --space-unit: 8px;
-  --topbar-height: calc(var(--space-unit) * 7); /* 56px */
-  --sidebar-width: calc(var(--space-unit) * 28); /* 224px */
-  --sidebar-width-collapsed: calc(var(--space-unit) * 8); /* 64px */
-  --row-height: calc(var(--space-unit) * 5); /* 40px, comfortable */
+  --topbar-height: calc(var(--space-unit) * 8); /* 64px */
+  --rail-width: calc(var(--space-unit) * 10); /* 80px icon rail */
+  --sidebar-width: calc(var(--space-unit) * 35); /* 280px: the phone menu drawer */
+  --row-height: calc(var(--space-unit) * 6); /* 48px, comfortable */
   --row-height-compact: calc(var(--space-unit) * 4); /* 32px, the compact toggle */
-  --form-max-width: 720px;
+  --form-max-width: 880px;
 
-  /* One radius family: 6px on cards and inputs, 4px on status pills. */
-  --radius: 6px;
+  /* Radii: 10px on inputs and buttons, 16px on cards and dialogs, 4px on status pills. */
+  --radius: 10px;
+  --radius-card: 16px;
   --radius-pill: 4px;
+
+  /* The keyboard focus ring (§4.7): teal on light surfaces, lime on the band. */
+  --focus: var(--brand);
 
   /* shadcn/ui's semantic variables, mapped onto the palette so its components need no colours of their own. */
   --background: var(--surface);
@@ -71,17 +92,37 @@
   --ring: var(--brand);
 }
 
+/*
+ * A dark surface (the band, the rail, the sign-in background). shadcn components inside it re-colour
+ * themselves: the default button becomes the lime accent, outline and ghost buttons go translucent white,
+ * and the focus ring turns lime. Popovers and dialogs render in a portal outside it, so they stay light.
+ */
+[data-surface="dark"] {
+  --primary: var(--accent-lime);
+  --primary-foreground: var(--accent-lime-ink);
+  --background: transparent;
+  --foreground: var(--on-band);
+  --muted: var(--band-hover);
+  --muted-foreground: var(--on-band-muted);
+  --border: var(--band-line);
+  --input: var(--band-line);
+  --ring: var(--accent-lime);
+  --focus: var(--accent-lime);
+  color: var(--on-band);
+}
+
 @theme {
   /* 8px spacing base: p-1 is 8px, h-5 is 40px, p-0.5 is the 4px half step. */
   --spacing: 8px;
 
   /* §4.6: setup and master-data screens are desktop only. Below 900px they show a message instead
-     (components/desktop-only.tsx); with the 224px sidebar that leaves at least 676px of content. In rem
-     like Tailwind's own breakpoints: a px value can't be ordered against them, and the variant is dropped. */
+     (components/desktop-only.tsx). In rem like Tailwind's own breakpoints: a px value can't be ordered
+     against them, and the variant is dropped. */
   --breakpoint-desk: 56.25rem; /* 900px */
 
-  /* Type scale: 12 / 13 / 14 / 16 / 20 / 24 / 30. Body 14 (text-14), table cells 13 (text-13), page
-     titles 20 (text-20). Tailwind's t-shirt sizes are removed so nothing off-scale can creep in. */
+  /* Type scale: 12 / 13 / 14 / 16 / 20 / 24 / 30 / 36. Body 14 (text-14), table cells 13 (text-13),
+     card titles 20, page titles 36 on the band. Tailwind's t-shirt sizes are removed so nothing off-scale
+     can creep in. */
   --text-*: initial;
   --text-12: 12px;
   --text-12--line-height: 16px;
@@ -97,22 +138,39 @@
   --text-24--line-height: 32px;
   --text-30: 30px;
   --text-30--line-height: 36px;
+  --text-36: 36px;
+  --text-36--line-height: 44px;
+
+  --shadow-card: 0 1px 2px rgb(11 42 48 / 0.06), 0 16px 40px -20px rgb(11 42 48 / 0.3);
 }
 
 @theme inline {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  /* JetBrains Mono is for times, durations and employee codes only (§4.2). */
+  /* JetBrains Mono is for times, durations and codes only (§4.2). */
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
-  --font-heading: var(--font-sans);
+  /* Outfit for page, card and dialog titles. */
+  --font-heading: var(--font-outfit), var(--font-inter), ui-sans-serif, sans-serif;
 
   --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
   --color-canvas: var(--canvas);
   --color-ink: var(--ink);
   --color-ink-muted: var(--ink-muted);
   --color-rule: var(--rule);
+  --color-rule-soft: var(--rule-soft);
   --color-brand: var(--brand);
   --color-brand-soft: var(--brand-soft);
   --color-danger: var(--danger);
+
+  --color-band: var(--band);
+  --color-rail: var(--rail);
+  --color-on-band: var(--on-band);
+  --color-on-band-soft: var(--on-band-soft);
+  --color-on-band-muted: var(--on-band-muted);
+  --color-band-line: var(--band-line);
+  --color-band-hover: var(--band-hover);
+  --color-lime: var(--accent-lime);
+  --color-lime-ink: var(--accent-lime-ink);
 
   --color-present: var(--present);
   --color-absent: var(--absent);
@@ -123,20 +181,21 @@
   --color-overtime: var(--overtime);
 
   --spacing-topbar: var(--topbar-height);
+  --spacing-rail: var(--rail-width);
   --spacing-sidebar: var(--sidebar-width);
-  --spacing-sidebar-collapsed: var(--sidebar-width-collapsed);
   --spacing-row: var(--row-height);
   --spacing-row-compact: var(--row-height-compact);
   --container-form: var(--form-max-width);
 
   --radius-pill: var(--radius-pill);
-  --radius-sm: var(--radius-pill);
+  --radius-card: var(--radius-card);
+  --radius-sm: 6px;
   --radius-md: var(--radius);
   --radius-lg: var(--radius);
-  --radius-xl: var(--radius);
-  --radius-2xl: var(--radius);
-  --radius-3xl: var(--radius);
-  --radius-4xl: var(--radius);
+  --radius-xl: var(--radius-card);
+  --radius-2xl: var(--radius-card);
+  --radius-3xl: var(--radius-card);
+  --radius-4xl: var(--radius-card);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -172,9 +231,9 @@
     @apply bg-canvas text-14 text-ink antialiased;
   }
 
-  /* §4.7: a visible 2px focus ring on --brand, for keyboard users only. */
+  /* §4.7: a visible 2px focus ring for keyboard users only: teal, or lime on the band. */
   :focus-visible {
-    outline: 2px solid var(--brand);
+    outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
 

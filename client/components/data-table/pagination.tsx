@@ -24,7 +24,7 @@ export function Pagination({ page, pageSize, totalCount, totalPages, pageSizes, 
   return (
     <nav
       aria-label={t("label")}
-      className="flex flex-wrap items-center justify-between gap-2 border-t border-rule bg-surface px-3 py-1 text-13 text-ink-muted"
+      className="flex flex-wrap items-center justify-between gap-2 border-t border-rule-soft bg-surface px-2 py-1.25 text-13 text-ink-muted"
     >
       <p className="tabular" aria-live="polite">
         {t("showing", { from, to, total: totalCount })}

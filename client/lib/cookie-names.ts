@@ -16,7 +16,6 @@ export const CookieNames = {
 
 /** UI preferences: not secrets, written by client code, read on the server to render without a flash. */
 export const PreferenceCookies = {
-  sidebar: "nw_sidebar",
   density: "nw_density",
 } as const
 

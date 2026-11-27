@@ -64,7 +64,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
     <tr
       data-slot="table-row"
       className={cn(
-        "border-b bg-surface transition-colors hover:bg-canvas has-aria-expanded:bg-canvas data-[state=selected]:bg-brand-soft",
+        "border-b bg-surface transition-colors hover:bg-surface-muted has-aria-expanded:bg-surface-muted data-[state=selected]:bg-brand-soft",
         className
       )}
       {...props}
@@ -77,7 +77,7 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
     <th
       data-slot="table-head"
       className={cn(
-        "h-5 px-1.5 text-left align-middle text-12 font-medium whitespace-nowrap text-ink-muted [&:has([role=checkbox])]:pr-0",
+        "h-5 px-1.5 text-left align-middle text-12 font-semibold whitespace-nowrap text-ink-muted [&:has([role=checkbox])]:pr-0",
         className
       )}
       {...props}
@@ -90,7 +90,7 @@ function TableCell({ className, ...props }: React.ComponentProps<"td">) {
     <td
       data-slot="table-cell"
       className={cn(
-        // Row height comes from the table density (DataTable): 40px comfortable, 32px compact (§4.2).
+        // Row height comes from the table density (DataTable): 48px comfortable, 32px compact.
         "h-row px-1.5 py-0 align-middle whitespace-nowrap in-data-[density=compact]:h-row-compact [&:has([role=checkbox])]:pr-0",
         className
       )}

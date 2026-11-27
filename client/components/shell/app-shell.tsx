@@ -1,37 +1,39 @@
 "use client"
 
-import { PanelLeftIcon, SearchIcon } from "lucide-react"
+import { MenuIcon, SearchIcon } from "lucide-react"
 import Link from "next/link"
+import { usePathname } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { Suspense, useEffect, useState, type ReactNode } from "react"
 
 import { BrandMark } from "@/components/brand-mark"
 import { Button } from "@/components/ui/button"
 import { Kbd, KbdGroup } from "@/components/ui/kbd"
-import { PreferenceCookies, writePreferenceCookie } from "@/lib/cookie-names"
-import type { NavGroup } from "@/lib/nav"
+import { activeGroup, type NavGroup } from "@/lib/nav"
 
 import { CommandPalette } from "./command-palette"
-import { Sidebar } from "./sidebar"
+import { MobileMenu } from "./mobile-menu"
+import { Rail } from "./rail"
+import { SectionNav } from "./section-nav"
 import { UserMenu, UserMenuFallback, type ShellUser } from "./user-menu"
 
 type Props = {
   groups: NavGroup[]
-  initialCollapsed: boolean
   canSearchEmployees: boolean
   userPromise: Promise<ShellUser>
   children: ReactNode
 }
 
 /**
- * The application shell (§4.3): a 56px top bar with the global search and the user menu over a 224px
- * sidebar that collapses to a 64px icon rail. The collapsed state lives in a cookie, so the server renders
- * it right the first time and nothing jumps on load.
+ * The application shell ("Signal" design): an 88px icon rail with one entry per menu group, and a teal
+ * band across the top holding the open group's screens as pills, the global search and the user menu.
+ * Each screen's PageHeader continues the band below it, and the screen's cards overlap its lower edge.
+ * On a phone the rail gives way to a menu button and a drawer.
  */
-export function AppShell({ groups, initialCollapsed, canSearchEmployees, userPromise, children }: Props) {
+export function AppShell({ groups, canSearchEmployees, userPromise, children }: Props) {
   const t = useTranslations("shell")
-  const [collapsed, setCollapsed] = useState(initialCollapsed)
-  const [mobileOpen, setMobileOpen] = useState(false)
+  const pathname = usePathname()
+  const [menuOpen, setMenuOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [isMac, setIsMac] = useState(false)
 
@@ -48,20 +50,10 @@ export function AppShell({ groups, initialCollapsed, canSearchEmployees, userPro
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [])
 
-  const toggleSidebar = () => {
-    if (window.matchMedia("(min-width: 768px)").matches) {
-      const next = !collapsed
-      setCollapsed(next)
-      writePreferenceCookie(PreferenceCookies.sidebar, next ? "collapsed" : "expanded")
-    } else {
-      setMobileOpen((open) => !open)
-    }
-  }
-
-  const expanded = !collapsed
+  const group = activeGroup(groups, pathname)
 
   return (
-    <div className="flex h-dvh flex-col">
+    <div className="flex h-dvh">
       <a
         href="#main"
         className="sr-only z-50 rounded-md bg-surface px-1.5 py-1 text-14 focus:not-sr-only focus:fixed focus:top-1 focus:left-1"
@@ -69,61 +61,55 @@ export function AppShell({ groups, initialCollapsed, canSearchEmployees, userPro
         {t("skipToContent")}
       </a>
 
-      <header className="flex h-topbar shrink-0 items-center gap-1 border-b border-rule bg-surface px-1.5">
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={toggleSidebar}
-          aria-controls="app-sidebar"
-          aria-expanded={mobileOpen || expanded}
-          aria-label={expanded ? t("collapseSidebar") : t("expandSidebar")}
-        >
-          <PanelLeftIcon aria-hidden="true" />
-        </Button>
-        <Link href="/" className="mr-2 rounded-md">
-          <BrandMark name={t("productName")} />
-        </Link>
+      <Rail groups={groups} activeId={group?.id} />
 
-        <button
-          type="button"
-          onClick={() => setSearchOpen(true)}
-          aria-keyshortcuts={isMac ? "Meta+K" : "Control+K"}
-          className="mx-auto flex h-4 w-full max-w-[480px] min-w-0 items-center gap-1 rounded-md border border-rule bg-canvas px-1 text-left text-14 text-ink-muted hover:border-ink-muted/40"
-        >
-          <SearchIcon aria-hidden="true" className="size-2 shrink-0" />
-          <span className="min-w-0 flex-1 truncate">{t("search.trigger")}</span>
-          <KbdGroup className="hidden sm:inline-flex">
-            <Kbd>{isMac ? "⌘" : "Ctrl"}</Kbd>
-            <Kbd>K</Kbd>
-          </KbdGroup>
-        </button>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header data-surface="dark" className="flex h-topbar shrink-0 items-center gap-1.5 bg-band px-2 md:px-4">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="md:hidden"
+            onClick={() => setMenuOpen(true)}
+            aria-controls="app-menu"
+            aria-expanded={menuOpen}
+            aria-label={t("openMenu")}
+          >
+            <MenuIcon aria-hidden="true" />
+          </Button>
+          <Link href="/" className="min-w-0 rounded-md md:hidden">
+            <BrandMark name={t("productName")} />
+          </Link>
 
-        <div className="ml-2 flex items-center">
-          <Suspense fallback={<UserMenuFallback />}>
-            <UserMenu userPromise={userPromise} />
-          </Suspense>
-        </div>
-      </header>
+          {group && <SectionNav group={group} />}
 
-      <div className="relative flex min-h-0 flex-1">
-        <Sidebar
-          groups={groups}
-          collapsed={collapsed}
-          mobileOpen={mobileOpen}
-          onNavigate={() => setMobileOpen(false)}
-        />
-        {mobileOpen && (
-          <div
-            aria-hidden="true"
-            className="fixed inset-0 top-topbar z-30 bg-ink/20 md:hidden"
-            onClick={() => setMobileOpen(false)}
-          />
-        )}
+          <div className="ml-auto flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              aria-keyshortcuts={isMac ? "Meta+K" : "Control+K"}
+              aria-label={t("search.trigger")}
+              className="flex h-5 items-center gap-1 rounded-md border border-band-line bg-band-hover/50 px-1.25 text-left text-13 text-on-band-soft transition-colors hover:bg-band-hover hover:text-on-band sm:w-[220px] xl:w-[300px]"
+            >
+              <SearchIcon aria-hidden="true" className="size-2 shrink-0" />
+              <span className="hidden min-w-0 flex-1 truncate sm:inline xl:hidden">{t("search.short")}</span>
+              <span className="hidden min-w-0 flex-1 truncate xl:inline">{t("search.trigger")}</span>
+              <KbdGroup className="hidden sm:inline-flex">
+                <Kbd>{isMac ? "⌘" : "Ctrl"}</Kbd>
+                <Kbd>K</Kbd>
+              </KbdGroup>
+            </button>
+            <Suspense fallback={<UserMenuFallback />}>
+              <UserMenu userPromise={userPromise} />
+            </Suspense>
+          </div>
+        </header>
+
         <main id="main" tabIndex={-1} className="relative min-w-0 flex-1 overflow-auto focus:outline-none">
           {children}
         </main>
       </div>
 
+      <MobileMenu open={menuOpen} onOpenChange={setMenuOpen} groups={groups} />
       <CommandPalette
         open={searchOpen}
         onOpenChange={setSearchOpen}

@@ -11,9 +11,9 @@ export async function DesktopOnly({ children }: { children: ReactNode }) {
   const t = await getTranslations("shell.desktopOnly")
   return (
     <>
-      <div className="flex flex-col items-start gap-1 p-3 desk:hidden">
-        <MonitorSmartphoneIcon aria-hidden="true" className="size-4 text-ink-muted" />
-        <h1 className="text-16 font-semibold">{t("title")}</h1>
+      <div className="m-2 flex flex-col items-start gap-1 rounded-card bg-surface p-3 shadow-card desk:hidden">
+        <MonitorSmartphoneIcon aria-hidden="true" className="size-4 text-brand" />
+        <h1 className="font-heading text-20 font-semibold">{t("title")}</h1>
         <p className="text-14 text-ink-muted">{t("body")}</p>
       </div>
       <div className="hidden h-full desk:block">{children}</div>

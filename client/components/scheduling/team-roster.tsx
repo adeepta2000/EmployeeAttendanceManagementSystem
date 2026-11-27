@@ -10,7 +10,7 @@ import { z } from "zod"
 import { Pagination } from "@/components/data-table/pagination"
 import { DensityToggle } from "@/components/data-table/density-toggle"
 import { FormAlert } from "@/components/forms/form-alert"
-import { PageHeader } from "@/components/page-header"
+import { PageHeader, PagePanel, panelToolbarClass } from "@/components/page-header"
 import { useDensity } from "@/components/shell/density"
 import { useSession } from "@/components/shell/session-context"
 import { Button } from "@/components/ui/button"
@@ -214,7 +214,8 @@ export function TeamRoster() {
         }
       />
 
-      <div role="search" aria-label={t("filters")} className="flex flex-wrap items-center gap-1 border-b border-rule bg-surface px-3 py-1">
+      <PagePanel>
+      <div role="search" aria-label={t("filters")} className={panelToolbarClass}>
         <Select
           value={params.department ?? "all"}
           onValueChange={(value) => setParams({ department: value === "all" ? undefined : value, page: 1 })}
@@ -249,7 +250,7 @@ export function TeamRoster() {
           </Button>
         </div>
 
-        <div role="radiogroup" aria-label={t("viewLabel")} className="inline-flex rounded-md border border-rule p-0.25">
+        <div role="radiogroup" aria-label={t("viewLabel")} className="inline-flex rounded-md bg-canvas p-0.5">
           {(["month", "fortnight"] as const).map((view) => (
             <button
               key={view}
@@ -258,8 +259,8 @@ export function TeamRoster() {
               aria-checked={params.view === view}
               onClick={() => setParams({ view, start: ymd(period.from), page: 1 })}
               className={cn(
-                "h-3 rounded-sm px-1 text-13 font-medium",
-                params.view === view ? "bg-brand text-primary-foreground" : "text-ink-muted hover:text-ink",
+                "h-4 rounded-sm px-1.5 text-13 font-medium",
+                params.view === view ? "bg-brand font-semibold text-primary-foreground" : "text-ink-muted hover:text-ink",
               )}
             >
               {t(`views.${view}`)}
@@ -391,6 +392,7 @@ export function TeamRoster() {
           onPageSizeChange={(pageSize) => setParams({ pageSize: pageSize as (typeof PAGE_SIZES)[number], page: 1 })}
         />
       )}
+      </PagePanel>
 
       {bulkOpen && (
         <BulkRosterDialog
@@ -673,8 +675,8 @@ function SelectionBar({
     <section
       aria-label={t("label")}
       className={cn(
-        "flex flex-col gap-1 border-t-2 bg-surface px-3 py-1.5",
-        block ? "border-brand shadow-[0_-4px_12px_rgb(20_24_31/0.06)]" : "border-rule",
+        "flex flex-col gap-1 border-t-2 bg-surface px-2 py-1.5",
+        block ? "border-brand bg-brand-soft/50" : "border-rule-soft",
       )}
     >
       <div className="flex flex-wrap items-end gap-1">
@@ -750,7 +752,7 @@ function Legend() {
   const off = AttendanceStatuses.weeklyOff
   const holiday = AttendanceStatuses.holiday
   return (
-    <ul aria-label={t("label")} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 border-t border-rule bg-surface px-3 py-0.75 text-12 text-ink-muted">
+    <ul aria-label={t("label")} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 border-t border-rule-soft bg-surface px-2 py-1 text-12 text-ink-muted">
       <li className="flex items-center gap-0.5">
         <span className="flex h-2.5 w-4 items-center justify-center rounded-sm border border-brand/40 bg-brand-soft font-semibold text-brand">
           {t("code")}

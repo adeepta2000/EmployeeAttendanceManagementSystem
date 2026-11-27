@@ -13,7 +13,7 @@ import { applyApiErrors } from "@/components/forms/api-errors"
 import { TextField } from "@/components/forms/fields"
 import { FormAlert, FormNotice } from "@/components/forms/form-alert"
 import { SetActiveDialog } from "@/components/org/org-structure"
-import { PageHeader } from "@/components/page-header"
+import { PageBody, PageHeader } from "@/components/page-header"
 import { useSession } from "@/components/shell/session-context"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -82,9 +82,12 @@ export function WeeklyOffPatterns() {
         }
       />
 
-      <div className="flex min-h-0 flex-1">
-        <aside aria-label={t("listLabel")} className="flex w-[320px] shrink-0 flex-col border-r border-rule bg-surface">
-          <div role="search" className="flex gap-1 border-b border-rule p-1">
+      <PageBody className="flex min-h-0 flex-1 gap-2">
+        <aside
+          aria-label={t("listLabel")}
+          className="flex w-[320px] shrink-0 flex-col overflow-clip rounded-card bg-surface shadow-card"
+        >
+          <div role="search" className="flex gap-1 border-b border-rule-soft p-1.5">
             <div className="relative min-w-0 flex-1">
               <SearchIcon aria-hidden="true" className="pointer-events-none absolute top-1/2 left-1 size-2 -translate-y-1/2 text-ink-muted" />
               <Input
@@ -115,7 +118,7 @@ export function WeeklyOffPatterns() {
             {patterns.isPending ? (
               <ul aria-hidden="true">
                 {Array.from({ length: 4 }, (_, index) => (
-                  <li key={index} className="border-b border-rule px-1.5 py-1">
+                  <li key={index} className="border-b border-rule-soft px-1.5 py-1.25">
                     <Skeleton className="h-2 w-18" />
                     <Skeleton className="mt-0.5 h-2.5 w-20" />
                   </li>
@@ -138,7 +141,7 @@ export function WeeklyOffPatterns() {
                         aria-current={active || undefined}
                         onClick={() => setParams({ selected: pattern.publicId })}
                         className={cn(
-                          "flex w-full flex-col gap-0.5 border-b border-rule px-1.5 py-1 text-left hover:bg-canvas",
+                          "flex w-full flex-col gap-0.5 border-b border-rule-soft px-1.5 py-1.25 text-left hover:bg-surface-muted",
                           active && "bg-brand-soft hover:bg-brand-soft",
                         )}
                       >
@@ -157,7 +160,7 @@ export function WeeklyOffPatterns() {
           </div>
         </aside>
 
-        <main className="relative min-w-0 flex-1 overflow-auto px-3 py-3">
+        <main className="relative min-w-0 flex-1 overflow-auto rounded-card bg-surface p-3 shadow-card">
           {params.selected === "new" && canWrite ? (
             <PatternCreator
               onCreated={(pattern) => setParams({ selected: pattern.publicId, status: "active", q: "" })}
@@ -172,7 +175,7 @@ export function WeeklyOffPatterns() {
             </div>
           )}
         </main>
-      </div>
+      </PageBody>
     </div>
   )
 }
@@ -214,11 +217,11 @@ function PatternCreator({
 
   return (
     <form onSubmit={onSubmit} noValidate className="flex max-w-form flex-col gap-2">
-      <h2 className="text-20 font-semibold">{t("addTitle")}</h2>
+      <h2 className="font-heading text-24 font-semibold">{t("addTitle")}</h2>
       <FormAlert>{formError}</FormAlert>
       <TextField control={form.control} name="name" label={t("fields.name")} description={t("hints.name")} required autoFocus />
 
-      <section className="rounded-md border border-rule bg-surface p-3">
+      <section className="rounded-md border border-rule-soft bg-surface p-3">
         <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1">
           <h3 className="text-16 font-semibold">{t("fields.days")}</h3>
           <div className="flex flex-wrap gap-0.5" role="group" aria-label={t("presets.label")}>
@@ -295,7 +298,7 @@ function PatternView({ pattern, canWrite }: { pattern: WeeklyOffPattern; canWrit
     <div className="flex max-w-form flex-col gap-2">
       <div className="flex flex-wrap items-start justify-between gap-1">
         <div className="min-w-0">
-          <h2 className="flex flex-wrap items-center gap-1 text-20 font-semibold">
+          <h2 className="flex flex-wrap items-center gap-1 font-heading text-24 font-semibold">
             {pattern.name}
             <ActiveBadge active={pattern.isActive} />
           </h2>
@@ -311,7 +314,7 @@ function PatternView({ pattern, canWrite }: { pattern: WeeklyOffPattern; canWrit
 
       {canWrite && <RenameForm pattern={pattern} />}
 
-      <section className="rounded-md border border-rule bg-surface p-3">
+      <section className="rounded-md border border-rule-soft bg-surface p-3">
         <h3 className="mb-1.5 text-16 font-semibold">{t("fields.days")}</h3>
         <WeeklyOffGrid value={pattern.days} readOnly />
         <WeekOfMonthNote />
@@ -366,7 +369,7 @@ function RenameForm({ pattern }: { pattern: WeeklyOffPattern }) {
   })
 
   return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-1 rounded-md border border-rule bg-surface p-3">
+    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-1 rounded-md border border-rule-soft bg-surface p-3">
       <FormAlert>{formError}</FormAlert>
       <div className="flex items-end gap-1">
         <TextField control={form.control} name="name" label={t("fields.name")} required className="flex-1" />

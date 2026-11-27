@@ -13,11 +13,11 @@ import { Section } from "./employee-frame"
 /** A definition list on the 8px grid: label column, value column. */
 function Facts({ items }: { items: { label: string; value: ReactNode }[] }) {
   return (
-    <dl className="grid grid-cols-[minmax(0,180px)_1fr] gap-x-3 gap-y-1.5 text-14">
+    <dl className="grid grid-cols-1 gap-1 text-14 sm:grid-cols-2">
       {items.map((item) => (
-        <div key={item.label} className="contents">
-          <dt className="text-ink-muted">{item.label}</dt>
-          <dd className="min-w-0 text-ink">{item.value}</dd>
+        <div key={item.label} className="min-w-0 rounded-md bg-surface-muted px-1.5 py-1.25">
+          <dt className="text-12 font-medium text-ink-muted">{item.label}</dt>
+          <dd className="mt-0.25 min-w-0 text-14 font-medium break-words text-ink">{item.value}</dd>
         </div>
       ))}
     </dl>

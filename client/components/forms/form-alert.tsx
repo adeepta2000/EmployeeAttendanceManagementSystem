@@ -13,7 +13,7 @@ export function FormAlert({ children, className }: { children: ReactNode; classN
     <div
       role="alert"
       className={cn(
-        "flex items-start gap-1 rounded-md border border-danger/30 bg-danger/5 px-1.5 py-1 text-14 text-danger",
+        "flex items-start gap-1 rounded-md border border-danger/30 bg-danger/5 px-1.5 py-1.25 text-14 text-danger",
         className,
       )}
     >
@@ -29,7 +29,7 @@ export function FormNotice({ children, className }: { children: ReactNode; class
   return (
     <div
       role="status"
-      className={cn("rounded-md border border-rule bg-brand-soft px-1.5 py-1 text-14 text-ink", className)}
+      className={cn("rounded-md border border-rule-soft bg-brand-soft px-1.5 py-1.25 text-14 text-ink", className)}
     >
       {children}
     </div>

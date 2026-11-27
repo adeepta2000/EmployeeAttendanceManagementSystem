@@ -5,11 +5,11 @@ import { cn } from "@/lib/utils"
 import { Slot } from "radix-ui"
 
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-14 font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-2",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-14 font-semibold whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-2",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/80",
+        default: "bg-primary text-primary-foreground hover:bg-primary/85",
         outline:
           "border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
         secondary:
@@ -22,16 +22,16 @@ const buttonVariants = cva(
       },
       size: {
         default:
-          "h-4 gap-0.75 px-1.25 has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1",
+          "h-5 gap-0.75 px-2 has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5",
         xs: "h-3 gap-0.5 rounded-[min(var(--radius-md),10px)] px-1 text-12 in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-0.75 has-data-[icon=inline-start]:pl-0.75 [&_svg:not([class*='size-'])]:size-1.5",
-        sm: "h-3.5 gap-0.5 rounded-[min(var(--radius-md),12px)] px-1.25 text-13 in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-0.75 has-data-[icon=inline-start]:pl-0.75 [&_svg:not([class*='size-'])]:size-1.75",
-        lg: "h-4.5 gap-0.75 px-1.25 has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1",
-        icon: "size-4",
+        sm: "h-4 gap-0.5 rounded-[min(var(--radius-md),12px)] px-1.5 text-13 in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-0.75 has-data-[icon=inline-start]:pl-0.75 [&_svg:not([class*='size-'])]:size-1.75",
+        lg: "h-5.5 gap-1 px-2.5 text-16 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
+        icon: "size-5",
         "icon-xs":
           "size-3 rounded-[min(var(--radius-md),10px)] in-data-[slot=button-group]:rounded-lg [&_svg:not([class*='size-'])]:size-1.5",
         "icon-sm":
-          "size-3.5 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg",
-        "icon-lg": "size-4.5",
+          "size-4 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg",
+        "icon-lg": "size-5.5",
       },
     },
     defaultVariants: {

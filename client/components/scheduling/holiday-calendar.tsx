@@ -12,7 +12,7 @@ import { z } from "zod"
 import { applyApiErrors } from "@/components/forms/api-errors"
 import { CustomField, TextField } from "@/components/forms/fields"
 import { FormAlert } from "@/components/forms/form-alert"
-import { PageHeader } from "@/components/page-header"
+import { PageHeader, PagePanel, panelToolbarClass } from "@/components/page-header"
 import { useSession } from "@/components/shell/session-context"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -101,7 +101,8 @@ export function HolidayCalendar() {
         }
       />
 
-      <div role="search" aria-label={t("filters")} className="flex flex-wrap items-center gap-1 border-b border-rule bg-surface px-3 py-1">
+      <PagePanel>
+      <div role="search" aria-label={t("filters")} className={panelToolbarClass}>
         <div className="flex items-center gap-0.5">
           <Button
             variant="outline"
@@ -173,8 +174,8 @@ export function HolidayCalendar() {
             <Legend filtered={!!params.location} />
           </div>
 
-          <aside aria-label={t("listLabel", { year })} className="flex w-[360px] shrink-0 flex-col border-l border-rule bg-surface">
-            <h2 className="border-b border-rule px-1.5 py-1 text-14 font-semibold">{t("listLabel", { year })}</h2>
+          <aside aria-label={t("listLabel", { year })} className="flex w-[360px] shrink-0 flex-col border-l border-rule-soft bg-surface">
+            <h2 className="border-b border-rule-soft px-2 py-1.5 font-heading text-20 font-semibold">{t("listLabel", { year })}</h2>
             <div className="relative min-h-0 flex-1 overflow-auto">
               {holidays.isPending ? (
                 <ul aria-hidden="true">
@@ -212,6 +213,7 @@ export function HolidayCalendar() {
           </aside>
         </div>
       )}
+      </PagePanel>
 
       {dialog?.kind === "edit" && (
         <HolidayDialog
@@ -251,7 +253,7 @@ function MonthCard({
   const monthName = format(first, "MMMM")
 
   return (
-    <section aria-label={`${monthName} ${year}`} className="rounded-md border border-rule bg-surface p-1">
+    <section aria-label={`${monthName} ${year}`} className="rounded-md border border-rule-soft bg-surface p-1">
       <h3 className="mb-0.5 text-13 font-semibold">{monthName}</h3>
       <div className="grid grid-cols-7 gap-0.25 text-center text-12">
         {DaysOfWeek.map((day) => (

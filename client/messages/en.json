@@ -2,7 +2,19 @@
   "app": {
     "name": "Nordwin Attendance",
     "description": "Attendance, overtime and leave for Nordwin Textiles Ltd.",
-    "company": "Nordwin Textiles Ltd."
+    "company": "Nordwin Textiles Ltd.",
+    "welcome": {
+      "line1": "Clock in.",
+      "line2": "Approve.",
+      "line3": "Close the month.",
+      "body": "Attendance, leave and overtime for every Nordwin unit, from the sewing floor to HR.",
+      "features": {
+        "punch": "Web and mobile punch",
+        "rosters": "Shift rosters",
+        "leave": "Leave approvals",
+        "overtime": "Overtime caps"
+      }
+    }
   },
   "common": {
     "active": "Active",
@@ -113,10 +125,11 @@
   "shell": {
     "productName": "Nordwin Attendance",
     "skipToContent": "Skip to content",
-    "collapseSidebar": "Collapse the menu",
-    "expandSidebar": "Expand the menu",
+    "openMenu": "Open the menu",
+    "closeMenu": "Close the menu",
     "search": {
       "trigger": "Search employees or jump to a screen…",
+      "short": "Search",
       "title": "Search",
       "description": "Find an employee by code or name, or jump to a screen.",
       "placeholder": "Employee code, name or screen",

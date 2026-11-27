@@ -10,6 +10,7 @@ import { useForm } from "react-hook-form"
 import { toast } from "sonner"
 
 import { DataTable } from "@/components/data-table/data-table"
+import { PagePanel } from "@/components/page-header"
 import { ActiveBadge } from "@/components/employees/active-badge"
 import { EmployeePicker } from "@/components/employees/employee-picker"
 import { applyApiErrors } from "@/components/forms/api-errors"
@@ -120,7 +121,7 @@ export function Departments() {
   const target = dialog?.kind === "setActive" ? dialog.department : null
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <PagePanel>
       <MasterDataToolbar
         params={params}
         setParams={setParams}
@@ -165,7 +166,7 @@ export function Departments() {
           }}
         />
       )}
-    </div>
+    </PagePanel>
   )
 }
 

@@ -37,7 +37,7 @@ type Props<T> = {
 }
 
 /**
- * A server-driven table (manual sorting and paging). Rows are 40px, or 32px in compact density (§4.2);
+ * A server-driven table (manual sorting and paging). Rows are 48px, or 32px in compact density;
  * the header sticks while the body scrolls; headers have scope and aria-sort (§4.7).
  */
 export function DataTable<T>({ table, isLoading, skeletonRows, empty, caption, isRefreshing, className }: Props<T>) {
@@ -54,9 +54,9 @@ export function DataTable<T>({ table, isLoading, skeletonRows, empty, caption, i
       className="border-separate border-spacing-0"
     >
       <caption className="sr-only">{caption}</caption>
-      <TableHeader className="sticky top-0 z-10 bg-surface [&_th]:border-b [&_th]:border-rule">
+      <TableHeader className="sticky top-0 z-10 bg-surface-muted [&_th]:border-b [&_th]:border-rule-soft">
         {table.getHeaderGroups().map((group) => (
-          <TableRow key={group.id} className="border-0 hover:bg-surface">
+          <TableRow key={group.id} className="border-0 bg-surface-muted hover:bg-surface-muted">
             {group.headers.map((header) => {
               const sorted = header.column.getIsSorted()
               const canSort = header.column.getCanSort()
@@ -94,7 +94,7 @@ export function DataTable<T>({ table, isLoading, skeletonRows, empty, caption, i
         ))}
       </TableHeader>
 
-      <TableBody className={cn("transition-opacity [&_td]:border-b [&_td]:border-rule", isRefreshing && "opacity-60")}>
+      <TableBody className={cn("transition-opacity [&_td]:border-b [&_td]:border-rule-soft", isRefreshing && "opacity-60")}>
         {isLoading ? (
           Array.from({ length: skeletonRows }, (_, index) => (
             <TableRow key={index} aria-hidden="true" className="border-0 hover:bg-surface">

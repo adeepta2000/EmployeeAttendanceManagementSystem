@@ -38,7 +38,7 @@ export function EmployeeDetail({ id }: { id: string }) {
     // The API answers 404 both for a record that doesn't exist and for one outside the caller's scope.
     const notFound = query.error instanceof ApiError && query.error.status === 404
     return (
-      <div className="flex flex-col gap-2 p-3">
+      <div className="flex max-w-form flex-col gap-2 p-3">
         <FormAlert>{notFound ? t("notFound") : errorText(query.error)}</FormAlert>
         <BackToList />
       </div>
@@ -158,16 +158,16 @@ function BackToList() {
 function DetailSkeleton() {
   return (
     <div aria-busy="true" className="flex h-full flex-col">
-      <PageHeader title={<Skeleton className="h-2.5 w-30" />} description={<Skeleton className="mt-0.5 h-1.5 w-40" />}>
+      <PageHeader title={<Skeleton className="h-4.5 w-30" />} description={<Skeleton className="mt-0.5 h-2 w-40" />}>
         <div className="flex h-5 items-center gap-2">
           {Array.from({ length: 5 }, (_, i) => (
             <Skeleton key={i} className="h-1.5 w-10" />
           ))}
         </div>
       </PageHeader>
-      <div className="max-w-form px-3 py-3">
+      <div className="relative z-10 -mt-7 max-w-form px-2 md:px-4">
         {[4, 3].map((rows, section) => (
-          <div key={section} className="mb-3 rounded-md border border-rule bg-surface p-3">
+          <div key={section} className="mb-2 rounded-card bg-surface p-3 shadow-card">
             <Skeleton className="mb-2 h-2 w-16" />
             {Array.from({ length: rows }, (_, i) => (
               <div key={i} className="mb-1.5 grid grid-cols-[180px_1fr] gap-3">

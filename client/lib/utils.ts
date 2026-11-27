@@ -8,9 +8,10 @@ import { createCn } from "cn/config"
 export const cn = createCn({
   extend: {
     theme: {
-      text: ["12", "13", "14", "16", "20", "24", "30"],
-      spacing: ["topbar", "sidebar", "sidebar-collapsed", "row", "row-compact"],
-      radius: ["pill"],
+      text: ["12", "13", "14", "16", "20", "24", "30", "36"],
+      spacing: ["topbar", "rail", "sidebar", "row", "row-compact"],
+      radius: ["pill", "card"],
+      shadow: ["card"],
       container: ["form"],
     },
   },

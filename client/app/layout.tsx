@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next"
-import { Inter, JetBrains_Mono } from "next/font/google"
+import { Inter, JetBrains_Mono, Outfit } from "next/font/google"
 import { connection } from "next/server"
 import { NextIntlClientProvider } from "next-intl"
 import { getLocale, getTranslations } from "next-intl/server"
@@ -8,9 +8,10 @@ import { Providers } from "@/components/providers"
 
 import "./globals.css"
 
-// Inter for the interface; JetBrains Mono for times, durations and employee codes (§4.2). Both are
-// self-hosted by next/font, so the CSP needs no third-party font origin.
+// Inter for the interface, Outfit for titles, JetBrains Mono for times, durations and employee codes. All
+// are self-hosted by next/font, so the CSP needs no third-party font origin.
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" })
+const outfit = Outfit({ subsets: ["latin"], variable: "--font-outfit", display: "swap" })
 const jetBrainsMono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains-mono", display: "swap" })
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -23,7 +24,7 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
-export const viewport: Viewport = { themeColor: "#1b4d8f" }
+export const viewport: Viewport = { themeColor: "#0b3b44" }
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   // Every page renders per request: the CSP nonce from proxy.ts only reaches dynamically rendered HTML.
@@ -31,7 +32,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   const locale = await getLocale()
 
   return (
-    <html lang={locale} className={`${inter.variable} ${jetBrainsMono.variable}`}>
+    <html lang={locale} className={`${inter.variable} ${outfit.variable} ${jetBrainsMono.variable}`}>
       <body>
         <NextIntlClientProvider>
           <Providers>{children}</Providers>

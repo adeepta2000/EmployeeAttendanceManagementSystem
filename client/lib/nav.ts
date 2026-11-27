@@ -1,8 +1,8 @@
 import { Permissions, satisfies, type PermissionRule } from "@/lib/permissions"
 
-// The sidebar (spec §4.3): grouped by task, not by database table, and filtered by permission on the
-// server, so a page never even contains links its user can't follow. An Employee sees four items; HR and
-// admins see more.
+// The menu (spec §4.3): grouped by task, not by database table, and filtered by permission on the server,
+// so a page never even contains links its user can't follow. An Employee sees four items; HR and admins
+// see more. Each group is one entry on the icon rail; its items are the pill menu on the band.
 //
 // `available: false` marks screens of later phases: they show, disabled, to the people who will get them,
 // so the menu doesn't reshuffle as modules land. Flip the flag when the screen ships.
@@ -111,4 +111,17 @@ export function navigationFor(permissions: Iterable<string>): NavGroup[] {
 
 export function isActive(item: NavItem, pathname: string): boolean {
   return [item.href, ...(item.matches ?? [])].some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
+}
+
+/** Groups that are a single screen: the rail names them after that screen and the band has no section menu. */
+export const SINGLE_SCREEN_GROUPS: ReadonlySet<string> = new Set(["home", "approvals", "reports"])
+
+/** The group that holds the screen at `pathname`: the rail highlights it and the band lists its screens. */
+export function activeGroup(groups: NavGroup[], pathname: string): NavGroup | undefined {
+  return groups.find((group) => group.items.some((item) => isActive(item, pathname)))
+}
+
+/** Where a group's rail entry goes: its first screen that exists, or undefined while none does yet. */
+export function groupHref(group: NavGroup): string | undefined {
+  return group.items.find((item) => item.available)?.href
 }

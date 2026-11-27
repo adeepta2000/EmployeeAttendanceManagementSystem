@@ -7,7 +7,7 @@ import { useDensity } from "@/components/shell/density"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 
-/** Comfortable (40px) or compact (32px) rows, remembered in a cookie (§4.2). */
+/** Comfortable (48px) or compact (32px) rows, remembered in a cookie (§4.2). */
 export function DensityToggle() {
   const t = useTranslations("table.density")
   const { density, setDensity } = useDensity()

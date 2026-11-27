@@ -12,7 +12,7 @@ import { ActiveBadge } from "@/components/employees/active-badge"
 import { FormAlert } from "@/components/forms/form-alert"
 import { RowActions } from "@/components/org/departments"
 import { ListMessage, MasterDataToolbar, SetActiveDialog, useMasterDataFilter } from "@/components/org/org-structure"
-import { PageHeader } from "@/components/page-header"
+import { PageHeader, PagePanel } from "@/components/page-header"
 import { useSession } from "@/components/shell/session-context"
 import { useErrorText } from "@/lib/api/errors"
 import { useShiftMutations, useShifts } from "@/lib/api/scheduling-queries"
@@ -120,6 +120,7 @@ export function ShiftList() {
   return (
     <div className="flex h-full flex-col">
       <PageHeader title={t("title")} description={t("description")} />
+      <PagePanel>
       <MasterDataToolbar
         params={params}
         setParams={setParams}
@@ -140,6 +141,7 @@ export function ShiftList() {
           empty={<p className="text-14 text-ink-muted">{params.q ? t("emptyFiltered") : t(`empty.${params.status}`)}</p>}
         />
       )}
+      </PagePanel>
 
       {target && (
         <SetActiveDialog

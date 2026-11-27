@@ -18,7 +18,6 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   if (!session) redirect("/login")
 
   const store = await cookies()
-  const collapsed = store.get(PreferenceCookies.sidebar)?.value === "collapsed"
   const density = store.get(PreferenceCookies.density)?.value === "compact" ? "compact" : "comfortable"
 
   // Filtered here, on the server: links the user can't follow are never sent to the browser.
@@ -32,7 +31,6 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       <DensityProvider initial={density}>
         <AppShell
           groups={groups}
-          initialCollapsed={collapsed}
           canSearchEmployees={canSearchEmployees}
           // Not awaited: the shell renders at once and the name streams into the user menu.
           userPromise={loadShellUser(session)}

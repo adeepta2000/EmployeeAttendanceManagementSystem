@@ -42,9 +42,9 @@ export function ForgotPasswordForm() {
     return (
       <div className="flex flex-col gap-2" role="status">
         <MailCheckIcon aria-hidden="true" className="size-4 text-brand" />
-        <h1 className="text-20 font-semibold">{t("sentTitle")}</h1>
+        <h1 className="font-heading text-30 font-semibold tracking-[-0.01em]">{t("sentTitle")}</h1>
         <p className="text-14 text-ink-muted">{t("sentBody")}</p>
-        <Link href="/login" className="self-start text-14 text-brand underline-offset-4 hover:underline">
+        <Link href="/login" className="self-start text-14 font-semibold text-brand underline-offset-4 hover:underline">
           {t("backToLogin")}
         </Link>
       </div>
@@ -54,7 +54,7 @@ export function ForgotPasswordForm() {
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-2">
       <div>
-        <h1 className="text-20 font-semibold">{t("title")}</h1>
+        <h1 className="font-heading text-30 font-semibold tracking-[-0.01em]">{t("title")}</h1>
         <p className="mt-0.5 text-14 text-ink-muted">{t("subtitle")}</p>
       </div>
 
@@ -76,7 +76,7 @@ export function ForgotPasswordForm() {
         {t("submit")}
       </Button>
 
-      <Link href="/login" className="self-start text-14 text-brand underline-offset-4 hover:underline">
+      <Link href="/login" className="self-start text-14 font-semibold text-brand underline-offset-4 hover:underline">
         {t("backToLogin")}
       </Link>
     </form>

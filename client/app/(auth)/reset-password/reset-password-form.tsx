@@ -61,9 +61,9 @@ export function ResetPasswordForm() {
   if (!token) {
     return (
       <div className="flex flex-col gap-2">
-        <h1 className="text-20 font-semibold">{t("title")}</h1>
+        <h1 className="font-heading text-30 font-semibold tracking-[-0.01em]">{t("title")}</h1>
         <FormAlert>{t("errors.missingToken")}</FormAlert>
-        <Link href="/forgot-password" className="self-start text-14 text-brand underline-offset-4 hover:underline">
+        <Link href="/forgot-password" className="self-start text-14 font-semibold text-brand underline-offset-4 hover:underline">
           {t("requestNew")}
         </Link>
       </div>
@@ -73,7 +73,7 @@ export function ResetPasswordForm() {
   if (done) {
     return (
       <div className="flex flex-col gap-2" role="status">
-        <h1 className="text-20 font-semibold">{t("doneTitle")}</h1>
+        <h1 className="font-heading text-30 font-semibold tracking-[-0.01em]">{t("doneTitle")}</h1>
         <p className="text-14 text-ink-muted">{t("doneBody")}</p>
         <Button asChild size="lg" className="w-full">
           <Link href="/login">{t("signIn")}</Link>
@@ -85,13 +85,13 @@ export function ResetPasswordForm() {
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-2">
       <div>
-        <h1 className="text-20 font-semibold">{t("title")}</h1>
+        <h1 className="font-heading text-30 font-semibold tracking-[-0.01em]">{t("title")}</h1>
         <p className="mt-0.5 text-14 text-ink-muted">{t("subtitle")}</p>
       </div>
 
       <FormAlert>{formError}</FormAlert>
       {linkRejected && (
-        <Link href="/forgot-password" className="self-start text-14 text-brand underline-offset-4 hover:underline">
+        <Link href="/forgot-password" className="self-start text-14 font-semibold text-brand underline-offset-4 hover:underline">
           {t("requestNew")}
         </Link>
       )}
