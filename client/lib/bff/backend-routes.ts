@@ -1,6 +1,20 @@
 import { z } from "zod"
 
 import {
+  approveRegularizationSchema,
+  attendanceDayQuerySchema,
+  dailyListQuerySchema,
+  dailySummaryQuerySchema,
+  processingSchema,
+  punchSchema,
+  raiseRegularizationSchema,
+  regularizationListQuerySchema,
+  rejectRegularizationSchema,
+  runListQuerySchema,
+  updateRegularizationSchema,
+} from "@/lib/schemas/attendance"
+
+import {
   activeFilterQuerySchema,
   deactivateEmployeeSchema,
   departmentSchema,
@@ -92,6 +106,24 @@ const routes: BackendRoute[] = [
   { method: "POST", pattern: "rosters/assign", body: assignRosterSchema },
   { method: "POST", pattern: "rosters/clear", body: clearRosterSchema },
   { method: "POST", pattern: "rosters/bulk", body: bulkRosterSchema },
+
+  // Attendance (Phase 3): screens 5, 6, 7, 11, 19, 21 and 22.
+  { method: "GET", pattern: "punches/me" },
+  { method: "POST", pattern: "punches", body: punchSchema },
+  { method: "GET", pattern: "attendance/daily", query: dailyListQuerySchema },
+  { method: "GET", pattern: "attendance/daily/summary", query: dailySummaryQuerySchema },
+  { method: "GET", pattern: "attendance/day", query: attendanceDayQuerySchema },
+  { method: "POST", pattern: "attendance/processing/preview", body: processingSchema },
+  { method: "POST", pattern: "attendance/processing", body: processingSchema },
+  { method: "GET", pattern: "attendance/processing/runs", query: runListQuerySchema },
+  { method: "GET", pattern: "attendance/processing/runs/:id" },
+  { method: "GET", pattern: "regularizations", query: regularizationListQuerySchema },
+  { method: "POST", pattern: "regularizations", body: raiseRegularizationSchema },
+  { method: "GET", pattern: "regularizations/:id" },
+  { method: "PUT", pattern: "regularizations/:id", body: updateRegularizationSchema },
+  { method: "POST", pattern: "regularizations/:id/cancel" },
+  { method: "POST", pattern: "regularizations/:id/approve", body: approveRegularizationSchema },
+  { method: "POST", pattern: "regularizations/:id/reject", body: rejectRegularizationSchema },
 ]
 
 const guid = z.guid()

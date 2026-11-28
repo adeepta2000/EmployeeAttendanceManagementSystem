@@ -75,18 +75,10 @@ public sealed class Shift : BaseEntity, IMasterData
     /// The shift placed on <paramref name="shiftDate"/>, the date it starts on. A night shift's end and
     /// punch window run into the next day but still belong to <paramref name="shiftDate"/> (BR-12).
     /// </summary>
-    public ShiftSchedule GetSchedule(DateOnly shiftDate)
-    {
-        // Asia/Dhaka has had no daylight saving since 2009, so wall-clock minutes add up exactly.
-        var start = shiftDate.ToDateTime(StartTime);
-        var end = start.AddMinutes(DurationMinutes);
-        return new ShiftSchedule(
-            shiftDate,
-            start,
-            end,
-            start.AddMinutes(-PunchWindowBeforeMinutes),
-            end.AddMinutes(PunchWindowAfterMinutes));
-    }
+    public ShiftSchedule GetSchedule(DateOnly shiftDate) => ToTerms().GetSchedule(shiftDate);
+
+    /// <summary>The shift's rules as a plain value, for attendance processing.</summary>
+    public ShiftTerms ToTerms() => ShiftTerms.From(this);
 }
 
 /// <summary>A shift on a particular date, as Asia/Dhaka local date-times (<see cref="DateTimeKind.Unspecified"/>).</summary>

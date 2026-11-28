@@ -5,7 +5,9 @@ using Attendance.Api.Setup;
 using Attendance.Application;
 using Attendance.Application.Common.Interfaces;
 using Attendance.Infrastructure;
+using Attendance.Infrastructure.Jobs;
 using Attendance.Infrastructure.Persistence;
+using Hangfire;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
 using Serilog;
@@ -70,6 +72,12 @@ if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI(options => options.DocumentTitle = "Nordwin Attendance API");
+
+    // The job dashboard, from this machine only (Hangfire's default filter). Not served outside Development yet.
+    if (app.Configuration.GetSection(JobsOptions.SectionName).Get<JobsOptions>()?.Enabled ?? true)
+    {
+        app.UseHangfireDashboard("/hangfire");
+    }
 }
 else
 {

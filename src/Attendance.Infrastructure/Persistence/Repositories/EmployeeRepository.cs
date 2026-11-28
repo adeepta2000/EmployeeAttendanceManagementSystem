@@ -1,7 +1,9 @@
 using Attendance.Application.Common.Security;
+using Attendance.Domain.Capture;
 using Attendance.Application.Organization.Abstractions;
 using Attendance.Application.Organization.Employees;
 using Attendance.Domain.Organization;
+using Attendance.Domain.Processing;
 using Attendance.Domain.Scheduling;
 using Attendance.Shared.Paging;
 using Microsoft.EntityFrameworkCore;
@@ -193,5 +195,41 @@ internal static class EmployeeScopeQueryExtensions
 
         var ids = scope.EmployeeIds.ToArray();
         return rosters.Where(r => EF.Parameter(ids).Contains(r.EmployeeId));
+    }
+
+    /// <summary>The same filter for raw punches, applied to the punch's employee.</summary>
+    public static IQueryable<PunchLog> InScope(this IQueryable<PunchLog> punches, EmployeeScope scope)
+    {
+        if (scope.IsCompanyWide)
+        {
+            return punches;
+        }
+
+        var ids = scope.EmployeeIds.ToArray();
+        return punches.Where(p => EF.Parameter(ids).Contains(p.EmployeeId));
+    }
+
+    /// <summary>The same filter for regularization requests, applied to the requester.</summary>
+    public static IQueryable<AttendanceRegularization> InScope(this IQueryable<AttendanceRegularization> regularizations, EmployeeScope scope)
+    {
+        if (scope.IsCompanyWide)
+        {
+            return regularizations;
+        }
+
+        var ids = scope.EmployeeIds.ToArray();
+        return regularizations.Where(r => EF.Parameter(ids).Contains(r.EmployeeId));
+    }
+
+    /// <summary>The same filter for processed attendance, applied to the row's employee.</summary>
+    public static IQueryable<AttendanceDaily> InScope(this IQueryable<AttendanceDaily> rows, EmployeeScope scope)
+    {
+        if (scope.IsCompanyWide)
+        {
+            return rows;
+        }
+
+        var ids = scope.EmployeeIds.ToArray();
+        return rows.Where(d => EF.Parameter(ids).Contains(d.EmployeeId));
     }
 }

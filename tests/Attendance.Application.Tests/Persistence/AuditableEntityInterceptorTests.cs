@@ -93,6 +93,34 @@ public sealed class AuditableEntityInterceptorTests : IDisposable
         row.UpdatedBy.Should().Be(UserId);
     }
 
+    [Fact]
+    public async Task A_saved_append_only_row_cant_be_updated_or_deleted()
+    {
+        await using (var context = _db.CreateContext())
+        {
+            context.AppendOnlyProbes.Add(new AppendOnlyProbe { Name = "original" });
+            await context.SaveChangesAsync(Ct);
+        }
+
+        await using (var context = _db.CreateContext())
+        {
+            var probe = await context.AppendOnlyProbes.SingleAsync(Ct);
+            probe.Name = "changed";
+            var update = () => context.SaveChangesAsync(Ct);
+            await update.Should().ThrowAsync<InvalidOperationException>().WithMessage("*append-only*");
+        }
+
+        await using (var context = _db.CreateContext())
+        {
+            context.AppendOnlyProbes.Remove(await context.AppendOnlyProbes.SingleAsync(Ct));
+            var delete = () => context.SaveChangesAsync(Ct);
+            await delete.Should().ThrowAsync<InvalidOperationException>().WithMessage("*append-only*");
+        }
+
+        await using var verify = _db.CreateContext();
+        (await verify.AppendOnlyProbes.SingleAsync(Ct)).Name.Should().Be("original");
+    }
+
     private async Task AddDesignationAsync()
     {
         await using var context = _db.CreateContext();

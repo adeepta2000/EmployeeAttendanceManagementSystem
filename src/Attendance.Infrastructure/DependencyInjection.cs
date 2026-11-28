@@ -1,7 +1,10 @@
+using Attendance.Application.Capture.Abstractions;
 using Attendance.Application.Common.Files;
 using Attendance.Application.Common.Interfaces;
 using Attendance.Application.Identity.Abstractions;
 using Attendance.Application.Organization.Abstractions;
+using Attendance.Application.Processing;
+using Attendance.Application.Processing.Abstractions;
 using Attendance.Application.Scheduling.Abstractions;
 using Attendance.Domain.Organization;
 using Attendance.Domain.Scheduling;
@@ -9,11 +12,15 @@ using Attendance.Infrastructure.Background;
 using Attendance.Infrastructure.Email;
 using Attendance.Infrastructure.Files;
 using Attendance.Infrastructure.Identity;
+using Attendance.Infrastructure.Jobs;
 using Attendance.Infrastructure.Persistence;
 using Attendance.Infrastructure.Persistence.Interceptors;
 using Attendance.Infrastructure.Persistence.Repositories;
 using Attendance.Infrastructure.Persistence.Seeding;
 using Attendance.Infrastructure.Persistence.Seeding.Demo;
+using Hangfire;
+using Hangfire.SqlServer;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -79,6 +86,18 @@ public static class DependencyInjection
         services.AddScoped<IHolidayRepository, HolidayRepository>();
         services.AddScoped<ICalendarRepository, CalendarRepository>();
 
+        services.AddScoped<IPunchLogRepository, PunchLogRepository>();
+        services.AddScoped<IRegularizationRepository, RegularizationRepository>();
+
+        services.AddScoped<IAttendanceProcessingRepository, AttendanceProcessingRepository>();
+        services.AddScoped<IProcessingRunRepository, ProcessingRunRepository>();
+        services.AddScoped<IAttendanceDailyRepository, AttendanceDailyRepository>();
+        services.AddOptions<OvertimeOptions>()
+            .Bind(configuration.GetSection(OvertimeOptions.SectionName))
+            .Validate(o => o.IsValid, OvertimeOptions.ValidationMessage)
+            .ValidateOnStart();
+        services.AddBackgroundJobs(configuration, connectionString);
+
         services.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();
         services.AddSingleton<IAccessTokenIssuer, JwtAccessTokenIssuer>();
         services.AddSingleton<IRefreshTokenGenerator, RefreshTokenGenerator>();
@@ -87,5 +106,39 @@ public static class DependencyInjection
         services.AddHealthChecks().AddDbContextCheck<AttendanceDbContext>("database", tags: [ReadinessTag]);
 
         return services;
+    }
+
+    /// <summary>
+    /// Hangfire with SQL Server storage in the application database (its own <c>HangFire</c> schema, which
+    /// Hangfire creates and upgrades itself, outside the EF migrations), a server and the nightly processing
+    /// job. With <c>Jobs:Enabled</c> false, processing requests run on the in-memory background queue instead.
+    /// </summary>
+    private static void AddBackgroundJobs(this IServiceCollection services, IConfiguration configuration, string connectionString)
+    {
+        var section = configuration.GetSection(JobsOptions.SectionName);
+        services.AddOptions<JobsOptions>()
+            .Bind(section)
+            .Validate(o => o.IsValid, JobsOptions.ValidationMessage)
+            .ValidateOnStart();
+
+        var jobs = section.Get<JobsOptions>() ?? new JobsOptions();
+        if (!jobs.Enabled)
+        {
+            services.AddScoped<IAttendanceProcessingQueue, InMemoryAttendanceProcessingQueue>();
+            return;
+        }
+
+        services.AddHangfire(config => config
+            .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+            .UseSimpleAssemblyNameTypeSerializer()
+            .UseRecommendedSerializerSettings()
+            .UseSqlServerStorage(() => new SqlConnection(connectionString), new SqlServerStorageOptions
+            {
+                SchemaName = "HangFire",
+                PrepareSchemaIfNecessary = true,
+            }));
+        services.AddHangfireServer(options => options.WorkerCount = jobs.WorkerCount);
+        services.AddScoped<IAttendanceProcessingQueue, HangfireAttendanceProcessingQueue>();
+        services.AddHostedService<NightlyProcessingRegistration>();
     }
 }

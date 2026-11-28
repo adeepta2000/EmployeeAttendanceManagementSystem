@@ -21,7 +21,7 @@ export function SectionNav({ group }: { group: NavGroup }) {
 
   return (
     <nav aria-label={railLabel(group, t)} className="hidden min-w-0 md:block">
-      <ul className="flex items-center gap-0.5 overflow-x-auto py-0.5">
+      <ul className="flex items-center gap-0.5 overflow-x-auto py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {group.items.map((item) => {
           const label = t(`items.${item.id}`)
           const active = isActive(item, pathname)

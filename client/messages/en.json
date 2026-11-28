@@ -64,7 +64,11 @@
     "rangeOrder": "The end date can't be before the start date.",
     "rangeTooLong": "Choose at most {max} days, both dates included.",
     "selectEmployees": "Select at least one employee.",
-    "tooManyEmployees": "Select {max} employees or fewer."
+    "tooManyEmployees": "Select {max} employees or fewer.",
+    "notFuture": "Choose today or an earlier date.",
+    "regularizationTimes": "Give the corrected in time, out time or both.",
+    "outAfterIn": "The out time must be after the in time. For a night shift, tick “Out time is the next day”.",
+    "rejectReason": "Say why you are rejecting it: the employee sees this, and it is kept with the request."
   },
   "auth": {
     "login": {
@@ -187,7 +191,9 @@
       "holidays": "Holidays",
       "users": "Users & roles",
       "auditLog": "Audit log",
-      "settings": "Settings"
+      "settings": "Settings",
+      "punch": "Punch",
+      "myRequests": "My requests"
     }
   },
   "table": {
@@ -213,7 +219,9 @@
     "leave": "On leave",
     "weeklyOff": "Weekly off",
     "holiday": "Holiday",
-    "overtime": "Overtime"
+    "overtime": "Overtime",
+    "halfDay": "Half day",
+    "pending": "Pending"
   },
   "employees": {
     "employmentTypes": {
@@ -877,6 +885,386 @@
         "weeklyOff": "Weekly off",
         "holiday": "Holiday"
       }
+    }
+  },
+  "attendance": {
+    "statusNames": {
+      "Present": "Present",
+      "Absent": "Absent",
+      "HalfDay": "Half day",
+      "OnLeave": "On leave",
+      "WeeklyOff": "Weekly off",
+      "Holiday": "Holiday",
+      "Pending": "Pending",
+      "Late": "Late"
+    },
+    "punch": {
+      "title": "Punch",
+      "holiday": "Holiday: {name}",
+      "weeklyOff": "Weekly off today",
+      "shiftLine": "Shift {code} · {start}–{end}",
+      "noShift": "No shift assigned for today",
+      "punchIn": "Punch in",
+      "punchOut": "Punch out",
+      "punchInLabel": "Punch in now",
+      "punchOutLabel": "Punch out now. Punched in for {elapsed}",
+      "punchedInAt": "Punched in at {time}",
+      "punchedOutAt": "Punched out at {time}",
+      "notPunched": "Not punched in yet",
+      "noEmployee": "Your account isn't linked to an employee record, so there is nothing to punch. Ask HR if that's wrong.",
+      "retry": "Try again",
+      "geofence": {
+        "none": "{name} · no location check",
+        "locating": "Checking you're at {name}…",
+        "inside": "At {name}",
+        "outside": "{distance} from {name}. Punches are accepted within {radius} m: move closer.",
+        "denied": "Location is blocked. Allow location for this site in your browser to punch at {name}.",
+        "unavailable": "Can't find your location. Turn on location, then reload to punch at {name}."
+      }
+    },
+    "monthSummary": {
+      "title": "{month} so far",
+      "open": "My attendance",
+      "present": "Present",
+      "late": "Late",
+      "overtime": "OT",
+      "leave": "Leave",
+      "nothingYet": "No processed days yet this month. Days appear here the morning after.",
+      "footnote": "From {days, plural, one {# processed day} other {# processed days}} since {from}. Today counts once it is processed.",
+      "error": "Couldn't load this month. Reload the page."
+    },
+    "dashboard": {
+      "title": "My dashboard",
+      "punchLabel": "Punch",
+      "today": {
+        "title": "Today",
+        "dayType": "Day",
+        "holiday": "Holiday",
+        "weeklyOff": "Weekly off",
+        "working": "Working day",
+        "shift": "Shift",
+        "noShift": "None assigned",
+        "location": "Work location",
+        "pendingRequests": "{count, plural, one {# correction request} other {# correction requests}} waiting for a decision"
+      },
+      "recent": {
+        "title": "Last 7 days",
+        "open": "Whole month",
+        "empty": "No processed days in the last week. Processing runs every night for the day before.",
+        "attention": "Needs attention"
+      },
+      "leave": {
+        "title": "Leave balances",
+        "notYet": "Your leave balances will show here once leave is set up in the system. Until then, ask HR for your balance."
+      }
+    },
+    "day": {
+      "close": "Close the day",
+      "requestCorrection": "Request a correction",
+      "notProcessed": "Not processed yet",
+      "rostered": "rostered",
+      "dayTypes": {
+        "Working": "Working day",
+        "WeeklyOff": "Weekly off",
+        "Holiday": "Holiday"
+      },
+      "notEmployed": "Outside the employment dates, so this day is never processed.",
+      "anomaly": "Something doesn't add up on this day.",
+      "calculated": "Calculated",
+      "firstIn": "First in",
+      "lastOut": "Last out",
+      "worked": "Worked",
+      "late": "Late in",
+      "earlyOut": "Early out",
+      "overtime": "OT",
+      "notProcessedBody": "This day hasn't been processed yet. Processing runs every night for the day before.",
+      "regularized": "Includes an approved correction",
+      "processedAt": "Calculated {time}",
+      "shift": "Shift",
+      "nextDay": "(next day)",
+      "shiftTerms": "{breakMinutes} min break · {grace} min grace",
+      "noShift": "No shift is assigned: the whole calendar day counts, with no late or OT.",
+      "window": "Punches between {from} and {to} count for this day.",
+      "punches": "Raw punches ({count})",
+      "noPunches": "No punches recorded for this day.",
+      "punchesCaption": "Raw punches for this day",
+      "time": "Time",
+      "direction": "In / out",
+      "source": "Source",
+      "punchTypes": {
+        "In": "In",
+        "Out": "Out",
+        "Unknown": "Unknown"
+      },
+      "sources": {
+        "Web": "Web",
+        "Mobile": "Phone",
+        "Device": "Device",
+        "Import": "Device import",
+        "Manual": "HR entry"
+      },
+      "inGeofence": "at the workplace",
+      "immutable": "Raw punches are never changed. A correction is layered on top.",
+      "requests": "Correction requests"
+    },
+    "requestStatus": {
+      "Pending": "Pending",
+      "Approved": "Approved",
+      "Rejected": "Rejected",
+      "Cancelled": "Withdrawn"
+    },
+    "mine": {
+      "title": "My attendance",
+      "description": "Each day's status. Open a day to see your punches, shift and how it was calculated.",
+      "requests": "My requests",
+      "noEmployee": "Your account isn't linked to an employee record, so there is no attendance to show.",
+      "previousMonth": "Previous month",
+      "nextMonth": "Next month",
+      "thisMonth": "This month",
+      "gridLabel": "Attendance for {month}",
+      "upcoming": "upcoming",
+      "notProcessed": "not processed yet",
+      "anomaly": "needs attention",
+      "anomalyLegend": "Needs attention"
+    },
+    "register": {
+      "title": "Attendance register",
+      "count": "{count, plural, one {# employee-day} other {# employee-days}} · {range}",
+      "range": "{from} to {to}",
+      "process": "Process these dates",
+      "processThese": "Process these dates",
+      "empty": "No processed attendance for {range}. Processing runs every night for the day before; run it now for these dates if you need them sooner.",
+      "emptyFiltered": "Nobody matches these filters. Clear a filter to see more.",
+      "caption": "Daily attendance, {range}",
+      "retry": "Try again",
+      "rangeInvalid": "Choose a range of at most {max} days, with the start before the end.",
+      "anomaly": "Needs attention",
+      "regularized": "Corrected",
+      "columns": {
+        "date": "Date",
+        "code": "Code",
+        "name": "Name",
+        "department": "Department",
+        "shift": "Shift",
+        "status": "Status",
+        "in": "In",
+        "out": "Out",
+        "worked": "Worked",
+        "late": "Late",
+        "early": "Early",
+        "ot": "OT",
+        "note": "Note"
+      },
+      "filters": {
+        "label": "Filter the register",
+        "from": "From",
+        "to": "To",
+        "today": "Today",
+        "yesterday": "Yesterday",
+        "department": "Department",
+        "allDepartments": "All departments",
+        "status": "Status",
+        "allStatuses": "All statuses",
+        "anomalies": "Needs attention",
+        "search": "Search employees",
+        "searchPlaceholder": "Code or name",
+        "oneEmployee": "Only {code}",
+        "clear": "Clear filters"
+      },
+      "summary": {
+        "label": "Counts by status",
+        "anomalies": "Needs attention",
+        "overtime": "OT"
+      }
+    },
+    "processing": {
+      "title": "Attendance processing",
+      "description": "Recalculate daily attendance from the raw punches for a date range. It also runs every night for the day before.",
+      "steps": {
+        "label": "Steps",
+        "select": "Choose",
+        "preview": "Preview",
+        "run": "Run",
+        "result": "Result"
+      },
+      "select": {
+        "title": "What to process",
+        "body": "Pick the dates and who they cover. Nothing changes until you have seen the preview and started the run.",
+        "from": "From",
+        "to": "To",
+        "rangeHint": "Up to today, and at most 92 days.",
+        "scope": "Who",
+        "scopes": {
+          "company": "Everyone in the company",
+          "team": "Me and my reporting team",
+          "department": "One department",
+          "employee": "One employee"
+        },
+        "department": "Department",
+        "chooseDepartment": "Choose a department",
+        "employee": "Employee",
+        "chooseEmployee": "Search by code or name",
+        "preview": "Preview",
+        "previewing": "Counting…"
+      },
+      "preview": {
+        "title": "Preview",
+        "nothing": "Nobody was employed on these dates, so there is nothing to process.",
+        "headline": "This will process {days, plural, one {# employee-day} other {# employee-days}} for {employees, plural, one {# employee} other {# employees}}.",
+        "range": "{from} to {to} ({dates, plural, one {# date} other {# dates}})",
+        "scope": {
+          "everyone": "everyone in your scope",
+          "department": "one department",
+          "employee": "one employee"
+        },
+        "noLocked": "No date in this range is in a locked period.",
+        "locked": "{count, plural, one {# date falls} other {# dates fall}} in a locked period and will be skipped.",
+        "outsideEmployment": "{count, plural, one {# employee-day is} other {# employee-days are}} skipped: before joining or after leaving.",
+        "noneProcessed": "None of these days has been processed before.",
+        "alreadyProcessed": "{count, plural, one {# day was} other {# days were}} processed before. Only values that come out differently are rewritten.",
+        "includesToday": "Today is included: its days stay Pending until each shift's punch window closes.",
+        "safe": "Raw punches are never changed, and running the same dates again gives the same result.",
+        "back": "Change",
+        "starting": "Starting…",
+        "run": "Process {days, plural, one {# employee-day} other {# employee-days}}"
+      },
+      "run": {
+        "queuedTitle": "Waiting to start",
+        "runningTitle": "Processing",
+        "label": "Processing progress",
+        "queued": "Queued. It starts as soon as a worker is free.",
+        "progress": "{done, number} of {total, number} employee-days",
+        "employees": "{done, number} of {total, number} employees",
+        "retrying": "The first attempt failed, so it is running again (attempt {attempt}).",
+        "leaveOpen": "You can leave this page: the run carries on, and Recent runs shows how it ended."
+      },
+      "result": {
+        "failedTitle": "The run didn't finish",
+        "failedBody": "Processing stopped with an error after {attempts, plural, one {# attempt} other {# attempts}}. It retries on its own up to 3 times; if it still fails, tell IT. Dates already processed keep their earlier values.",
+        "again": "Process another range",
+        "title": "Done",
+        "finished": "finished {time}",
+        "processed": "Employee-days",
+        "changed": "Changed",
+        "changedHint": "{created, number} new, {updated, number} updated",
+        "unchanged": "Unchanged",
+        "anomalies": "Need attention",
+        "pending": "{count, plural, one {# day is} other {# days are}} still Pending: the shift's punch window hasn't closed yet.",
+        "removed": "{count, plural, one {# row was} other {# rows were}} removed: the dates are outside the employee's employment.",
+        "viewAnomalies": "View {count, plural, one {# day} other {# days}} that need attention",
+        "openRegister": "Open in the register",
+        "employeesScope": "{count, plural, one {# employee} other {# employees}}",
+        "everyoneScope": "Everyone"
+      },
+      "recent": {
+        "title": "Recent runs",
+        "empty": "No runs yet. Runs you start appear here.",
+        "status": {
+          "Queued": "Queued",
+          "Running": "Running",
+          "Succeeded": "Done",
+          "Failed": "Failed"
+        },
+        "byYou": "by you",
+        "bySystemAccount": "by an admin account",
+        "counts": "{days, number} days, {anomalies, number} need attention"
+      }
+    },
+    "requests": {
+      "title": "My requests",
+      "description": "Ask for a missed or wrong punch to be corrected. Your manager decides; your raw punches stay as they were.",
+      "new": "New request",
+      "viewLabel": "Show",
+      "views": {
+        "all": "All",
+        "pending": "Pending ({count})",
+        "decided": "Decided"
+      },
+      "noEmployee": "Your account isn't linked to an employee record, so it can't raise requests.",
+      "emptyPending": "Nothing waiting for a decision.",
+      "empty": "No requests yet. If a punch is missing or wrong, raise one here or from the day on My attendance.",
+      "in": "In",
+      "out": "Out",
+      "raised": "Raised {time}",
+      "approvedBy": "approved by {name}, {time}",
+      "rejectedBy": "rejected by {name}, {time}",
+      "applied": "in your attendance",
+      "notApplied": "being recalculated",
+      "edit": "Change",
+      "withdraw": "Withdraw",
+      "withdrawDialog": {
+        "title": "Withdraw this request?",
+        "body": "Your request for {date} is withdrawn and won't be decided. You can raise a new one afterwards.",
+        "keep": "Keep it",
+        "confirm": "Withdraw request"
+      }
+    },
+    "requestForm": {
+      "title": "Request a correction",
+      "editTitle": "Change your request",
+      "description": "Give the times you actually came in and left. Leave a time blank to keep what was recorded.",
+      "date": "Date",
+      "dateFixed": "The date of a request can't change. Withdraw it and raise a new one for another date.",
+      "recorded": "Recorded for this day",
+      "noPunches": "No punches",
+      "direction": {
+        "In": "in",
+        "Out": "out",
+        "Unknown": "?"
+      },
+      "shift": "Shift {code}, {start}–{end}",
+      "inTime": "In time",
+      "outTime": "Out time",
+      "blankKeeps": "Blank keeps the recorded time.",
+      "outNextDay": "Out time is the next day (night shift)",
+      "reason": "Reason",
+      "reasonHint": "What happened, e.g. “The device at gate 2 was down.” Up to {max} characters.",
+      "cancel": "Cancel",
+      "sending": "Sending…",
+      "saveChanges": "Save changes",
+      "submit": "Send request"
+    },
+    "decision": {
+      "approveTitle": "Approve this correction?",
+      "rejectTitle": "Reject this correction?",
+      "subject": "{name}, {date}",
+      "in": "Requested in",
+      "out": "Requested out",
+      "reason": "Their reason",
+      "approveEffect": "The times are layered over the raw punches and the day is recalculated. The raw punches stay as they are.",
+      "rejectEffect": "The day stays as calculated from the raw punches. The employee sees your reason.",
+      "reasonLabel": "Reason for rejecting",
+      "commentLabel": "Comment (optional)",
+      "cancel": "Cancel",
+      "approve": "Approve",
+      "reject": "Reject"
+    },
+    "queue": {
+      "title": "Regularizations",
+      "count": "{status, select, Pending {{count, plural, one {# request waiting for a decision} other {# requests waiting for a decision}}} other {{count, plural, one {# request} other {# requests}}}}",
+      "statusLabel": "Status",
+      "statuses": {
+        "Pending": "Pending",
+        "Approved": "Approved",
+        "Rejected": "Rejected",
+        "Cancelled": "Withdrawn",
+        "all": "All"
+      },
+      "filtersLabel": "Filter requests",
+      "from": "From",
+      "to": "To",
+      "clearDates": "Any date",
+      "emptyPending": "Nothing waiting on you.",
+      "empty": "No requests match.",
+      "seeDecided": "See recent decisions",
+      "viewDay": "View day",
+      "in": "In",
+      "out": "Out",
+      "raised": "Raised {time}",
+      "ownRequest": "Your own request",
+      "ownRequestHint": "Nobody decides their own request. Another approver will.",
+      "approve": "Approve",
+      "reject": "Reject"
     }
   }
 }

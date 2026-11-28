@@ -5,11 +5,13 @@ import {
   CalendarClockIcon,
   CalendarDaysIcon,
   CalendarOffIcon,
+  CircleDotIcon,
   ClipboardCheckIcon,
   ClipboardListIcon,
   ClockIcon,
   CogIcon,
   FileClockIcon,
+  FilePenLineIcon,
   FileSpreadsheetIcon,
   FingerprintIcon,
   GridIcon,
@@ -30,7 +32,9 @@ import {
 /** Icons for lib/nav.ts items, by id. Kept apart from the model so the server can filter plain data. */
 export const navIcons: Record<string, LucideIcon> = {
   dashboard: LayoutDashboardIcon,
+  punch: CircleDotIcon,
   myAttendance: CalendarCheckIcon,
+  myRequests: FilePenLineIcon,
   register: ClipboardListIcon,
   musterRoll: GridIcon,
   processing: PlayIcon,

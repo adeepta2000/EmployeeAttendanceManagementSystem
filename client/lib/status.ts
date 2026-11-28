@@ -11,6 +11,21 @@ export const AttendanceStatuses = {
   weeklyOff: { code: "WO", text: "text-weekly-off", tint: "bg-weekly-off/10", border: "border-weekly-off/30" },
   holiday: { code: "H", text: "text-holiday", tint: "bg-holiday/10", border: "border-holiday/30" },
   overtime: { code: "OT", text: "text-overtime", tint: "bg-overtime/10", border: "border-overtime/30" },
+  // A half day is attendance, at half weight: the present hue, dashed, so it never reads as a full P.
+  halfDay: { code: "HD", text: "text-present", tint: "bg-present/5", border: "border-present/40 border-dashed" },
+  // Not closed yet (FR-4.3): no status hue, because it isn't a status yet.
+  pending: { code: "PN", text: "text-ink-muted", tint: "bg-surface-muted", border: "border-rule" },
 } as const
 
 export type AttendanceStatus = keyof typeof AttendanceStatuses
+
+/** The API's AttendanceStatus names to their display status. */
+export const statusFromApi = {
+  Present: "present",
+  Absent: "absent",
+  HalfDay: "halfDay",
+  OnLeave: "leave",
+  WeeklyOff: "weeklyOff",
+  Holiday: "holiday",
+  Pending: "pending",
+} as const satisfies Record<string, AttendanceStatus>

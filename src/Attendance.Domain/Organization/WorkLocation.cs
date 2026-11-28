@@ -24,4 +24,14 @@ public sealed class WorkLocation : BaseEntity, IMasterData
     public int? GeofenceRadiusMeters { get; set; }
 
     public bool IsActive { get; set; } = true;
+
+    /// <summary>
+    /// The location's geofence (FR-3.2), or null when it has none: a location needs coordinates and a
+    /// positive radius for one.
+    /// </summary>
+    public Geofence? GetGeofence() =>
+        Latitude is { } latitude && Longitude is { } longitude && GeofenceRadiusMeters is { } radius && radius > 0
+        && GeoPoint.IsValid(latitude, longitude)
+            ? new Geofence(new GeoPoint(latitude, longitude), radius)
+            : null;
 }

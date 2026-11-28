@@ -75,8 +75,10 @@ export async function request<T>(url: string, options: RequestOptions = {}): Pro
     throw error
   }
 
-  if (response.status === 202 || response.status === 204) return undefined as T
-  return (await response.json()) as T
+  if (response.status === 204) return undefined as T
+  // A 202 may or may not have a body: forgot-password has none, a queued processing run returns its ID.
+  const text = await response.text()
+  return (text ? JSON.parse(text) : undefined) as T
 }
 
 async function toApiError(response: Response): Promise<ApiError> {

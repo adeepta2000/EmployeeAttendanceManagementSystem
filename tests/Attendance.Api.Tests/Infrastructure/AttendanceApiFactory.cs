@@ -58,6 +58,8 @@ public class AttendanceApiFactory : WebApplicationFactory<Program>, IAsyncLifeti
         builder.UseSetting("Jwt:SigningKey", "integration-test-signing-key-of-at-least-32-chars");
         builder.UseSetting("Auth:ClientBaseUrl", ClientBaseUrl);
         builder.UseSetting("Serilog:MinimumLevel:Default", "Error");
+        // No Hangfire server: processing requests run on the in-memory background queue (DrainBackgroundWorkAsync).
+        builder.UseSetting("Jobs:Enabled", "false");
         ConfigureSettings(builder);
 
         builder.ConfigureTestServices(services =>

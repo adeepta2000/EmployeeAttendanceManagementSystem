@@ -1,5 +1,7 @@
+using Attendance.Domain.Capture;
 using Attendance.Domain.Identity;
 using Attendance.Domain.Organization;
+using Attendance.Domain.Processing;
 using Attendance.Domain.Scheduling;
 using Microsoft.EntityFrameworkCore;
 
@@ -43,6 +45,16 @@ public class AttendanceDbContext(DbContextOptions<AttendanceDbContext> options) 
     public DbSet<Holiday> Holidays => Set<Holiday>();
 
     public DbSet<HolidayLocation> HolidayLocations => Set<HolidayLocation>();
+
+    // Attendance capture
+    public DbSet<PunchLog> PunchLogs => Set<PunchLog>();
+
+    public DbSet<AttendanceRegularization> AttendanceRegularizations => Set<AttendanceRegularization>();
+
+    // Attendance processing
+    public DbSet<AttendanceDaily> AttendanceDaily => Set<AttendanceDaily>();
+
+    public DbSet<ProcessingRun> ProcessingRuns => Set<ProcessingRun>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

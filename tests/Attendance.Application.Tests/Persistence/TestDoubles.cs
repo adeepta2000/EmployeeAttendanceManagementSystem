@@ -32,10 +32,12 @@ internal sealed class TestCurrentUser : ICurrentUser
     public IReadOnlyCollection<string> Permissions { get; set; } = [];
 }
 
-/// <summary>The production model plus <see cref="SoftDeletableProbe"/>.</summary>
+/// <summary>The production model plus <see cref="SoftDeletableProbe"/> and <see cref="AppendOnlyProbe"/>.</summary>
 internal sealed class TestDbContext(DbContextOptions<AttendanceDbContext> options) : AttendanceDbContext(options)
 {
     public DbSet<SoftDeletableProbe> SoftDeletableProbes => Set<SoftDeletableProbe>();
+
+    public DbSet<AppendOnlyProbe> AppendOnlyProbes => Set<AppendOnlyProbe>();
 }
 
 /// <summary>
@@ -47,4 +49,13 @@ internal sealed class SoftDeletableProbe : BaseEntity, ISoftDeletable
     public required string Name { get; set; }
 
     public bool IsDeleted { get; private set; }
+}
+
+/// <summary>
+/// An append-only stand-in with a settable field, so a test can try to change a saved row. The real
+/// append-only table (PunchLogs) has nothing settable, and SQLite has no copy of its trigger.
+/// </summary>
+internal sealed class AppendOnlyProbe : BaseEntity, IAppendOnly
+{
+    public required string Name { get; set; }
 }

@@ -1,6 +1,8 @@
+using Attendance.Domain.Capture;
 using Attendance.Domain.Common;
 using Attendance.Domain.Identity;
 using Attendance.Domain.Organization;
+using Attendance.Domain.Processing;
 using Attendance.Domain.Scheduling;
 using Attendance.Infrastructure.Persistence;
 using FluentAssertions;
@@ -100,6 +102,64 @@ public sealed class AttendanceModelTests
         typeof(ISoftDeletable).IsAssignableFrom(typeof(EmployeeShiftRoster)).Should().BeTrue();
         typeof(ISoftDeletable).IsAssignableFrom(typeof(Holiday)).Should().BeTrue();
         typeof(ISoftDeletable).IsAssignableFrom(typeof(HolidayLocation)).Should().BeTrue();
+    }
+
+    [Fact]
+    public void Punch_logs_have_the_spec_indexes_including_the_filtered_unique_import_key()
+    {
+        using var context = CreateContext();
+        var entity = context.Model.FindEntityType(typeof(PunchLog))!;
+        var indexes = entity.GetIndexes().ToDictionary(i => i.GetDatabaseName()!);
+
+        indexes["IX_PunchLogs_Employee_Time"].Properties.Select(p => p.Name)
+            .Should().Equal(nameof(PunchLog.EmployeeId), nameof(PunchLog.PunchTimeLocal));
+
+        var importKey = indexes["IX_PunchLogs_Employee_ExternalRef"];
+        importKey.IsUnique.Should().BeTrue();
+        importKey.GetFilter().Should().Be("[ExternalRef] IS NOT NULL");
+        importKey.Properties.Select(p => p.Name).Should().Equal(nameof(PunchLog.EmployeeId), nameof(PunchLog.ExternalRef));
+    }
+
+    [Fact]
+    public void Punch_logs_declare_their_immutability_trigger_and_have_no_soft_delete()
+    {
+        using var context = CreateContext();
+        var entity = context.Model.FindEntityType(typeof(PunchLog))!;
+
+        // Without the declaration EF Core inserts with a bare OUTPUT clause, which SQL Server refuses on a table with a trigger.
+        entity.GetDeclaredTriggers().Select(t => t.GetDatabaseName()).Should().Equal("TR_PunchLogs_Immutable");
+        entity.FindProperty(nameof(ISoftDeletable.IsDeleted)).Should().BeNull();
+        entity.GetDeclaredQueryFilters().Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Attendance_daily_is_unique_per_employee_and_date_including_removed_rows_and_has_the_spec_date_index()
+    {
+        using var context = CreateContext();
+        var entity = context.Model.FindEntityType(typeof(AttendanceDaily))!;
+        var indexes = entity.GetIndexes().ToDictionary(i => i.GetDatabaseName()!);
+
+        // The idempotency key of processing (FR-4.5). Unfiltered, so a removed row is restored, never duplicated.
+        var key = indexes["UX_AttendanceDaily_Employee_Date"];
+        key.IsUnique.Should().BeTrue();
+        key.GetFilter().Should().BeNull();
+        key.Properties.Select(p => p.Name).Should().Equal(nameof(AttendanceDaily.EmployeeId), nameof(AttendanceDaily.AttendanceDate));
+
+        indexes["IX_AttendanceDaily_Date_Status"].Properties.Select(p => p.Name)
+            .Should().Equal(nameof(AttendanceDaily.AttendanceDate), nameof(AttendanceDaily.Status));
+        typeof(ISoftDeletable).IsAssignableFrom(typeof(AttendanceDaily)).Should().BeTrue();
+    }
+
+    [Fact]
+    public void An_employee_has_at_most_one_pending_regularization_per_date()
+    {
+        using var context = CreateContext();
+        var indexes = context.Model.FindEntityType(typeof(AttendanceRegularization))!.GetIndexes().ToList();
+
+        indexes.Should().Contain(i => i.IsUnique
+            && i.GetFilter() == "[Status] = 1 AND [IsDeleted] = 0"
+            && i.Properties.Select(p => p.Name).SequenceEqual(new[] { nameof(AttendanceRegularization.EmployeeId), nameof(AttendanceRegularization.AttendanceDate) }));
+        typeof(ISoftDeletable).IsAssignableFrom(typeof(AttendanceRegularization)).Should().BeTrue();
     }
 
     [Fact]

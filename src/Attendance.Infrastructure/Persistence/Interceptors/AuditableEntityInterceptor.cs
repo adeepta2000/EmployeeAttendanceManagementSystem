@@ -7,7 +7,8 @@ namespace Attendance.Infrastructure.Persistence.Interceptors;
 
 /// <summary>
 /// Stamps the audit columns on every save from the current user and the server clock, and turns
-/// deletes of <see cref="ISoftDeletable"/> entities into soft deletes.
+/// deletes of <see cref="ISoftDeletable"/> entities into soft deletes. Refuses any change to a saved
+/// <see cref="IAppendOnly"/> row.
 /// </summary>
 public sealed class AuditableEntityInterceptor(ICurrentUser currentUser, TimeProvider timeProvider)
     : SaveChangesInterceptor
@@ -44,6 +45,14 @@ public sealed class AuditableEntityInterceptor(ICurrentUser currentUser, TimePro
 
         foreach (var entry in context.ChangeTracker.Entries<AuditableEntity>())
         {
+            // The database trigger refuses it too; failing here names the entity and keeps the rest of the
+            // save from being sent at all.
+            if (entry.Entity is IAppendOnly && entry.State is EntityState.Modified or EntityState.Deleted)
+            {
+                throw new InvalidOperationException(
+                    $"{entry.Metadata.DisplayName()} is append-only: a saved row can't be updated or deleted.");
+            }
+
             if (entry.State == EntityState.Deleted && entry.Entity is ISoftDeletable)
             {
                 // Unchanged first, so only IsDeleted (and the audit columns below) are written back.

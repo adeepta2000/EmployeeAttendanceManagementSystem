@@ -6,6 +6,8 @@ using Attendance.Application.Identity;
 using Attendance.Application.Identity.ForgotPassword;
 using Attendance.Application.Organization.Departments;
 using Attendance.Application.Organization.Employees;
+using Attendance.Application.Processing;
+using Attendance.Application.Processing.Abstractions;
 using Attendance.Application.Scheduling.Holidays;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,8 +18,8 @@ public static class DependencyInjection
 {
     /// <summary>
     /// Registers the command and query handlers (each wrapped in the validation pipeline), their
-    /// validators and application services. The host must also bind <see cref="AuthOptions"/> and
-    /// <see cref="JwtOptions"/>.
+    /// validators and application services. The host must also bind <see cref="AuthOptions"/>,
+    /// <see cref="JwtOptions"/> and <see cref="OvertimeOptions"/>.
     /// </summary>
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
@@ -33,6 +35,8 @@ public static class DependencyInjection
         services.AddScoped<DepartmentReferenceResolver>();
         services.AddScoped<EmployeeAssignmentResolver>();
         services.AddScoped<HolidayLocationResolver>();
+        services.AddScoped<ProcessingTargetResolver>();
+        services.AddSingleton<IOvertimeRuleProvider, ConfiguredOvertimeRuleProvider>();
 
         services.AddScoped<IDomainEventDispatcher, DomainEventDispatcher>();
         services.AddDomainEventHandlers(assembly);

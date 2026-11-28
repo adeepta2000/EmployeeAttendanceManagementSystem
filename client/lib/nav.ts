@@ -23,16 +23,19 @@ const P = Permissions
 export const navigation: NavGroup[] = [
   {
     id: "home",
-    items: [{ id: "dashboard", href: "/dashboard", available: false }],
+    // My Dashboard (screen 5) is the punch screen plus the month: for anyone with an employee record to punch for.
+    items: [{ id: "dashboard", href: "/dashboard", rule: { all: [P.Attendance.Punch] }, available: true }],
   },
   {
     id: "attendance",
     items: [
-      { id: "myAttendance", href: "/attendance/me", rule: { all: [P.Attendance.Punch] }, available: false },
-      { id: "register", href: "/attendance/register", rule: { all: [P.Report.View] }, available: false },
+      { id: "punch", href: "/attendance/punch", rule: { all: [P.Attendance.Punch] }, available: true },
+      { id: "myAttendance", href: "/attendance/me", rule: { all: [P.Attendance.Punch] }, available: true },
+      { id: "myRequests", href: "/attendance/requests", rule: { all: [P.Regularization.Request] }, available: true },
+      { id: "register", href: "/attendance/register", rule: { all: [P.Report.View] }, available: true },
       { id: "musterRoll", href: "/attendance/muster", rule: { all: [P.Report.View] }, available: false },
-      { id: "processing", href: "/attendance/processing", rule: { all: [P.Attendance.Process] }, available: false },
-      { id: "regularizations", href: "/attendance/regularizations", rule: { all: [P.Regularization.Approve] }, available: false },
+      { id: "processing", href: "/attendance/processing", rule: { all: [P.Attendance.Process] }, available: true },
+      { id: "regularizations", href: "/attendance/regularizations", rule: { all: [P.Regularization.Approve] }, available: true },
       { id: "punchImport", href: "/attendance/import", rule: { all: [P.Attendance.Import] }, available: false },
       { id: "periodLock", href: "/attendance/periods", rule: { all: [P.Period.Lock] }, available: false },
     ],

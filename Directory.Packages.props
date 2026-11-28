@@ -32,8 +32,16 @@
   <ItemGroup Label="Infrastructure">
     <PackageVersion Include="ClosedXML" Version="0.105.1" />
     <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
+    <!-- Background jobs (spec §2.3): nightly and ad-hoc attendance processing, stored in SQL Server.
+         NetCore brings Core and the generic-host server; AspNetCore (Api) adds the dashboard. Keep all three in step. -->
+    <PackageVersion Include="Hangfire.NetCore" Version="1.8.25" />
+    <PackageVersion Include="Hangfire.SqlServer" Version="1.8.25" />
+    <!-- Hangfire.Core asks only for Newtonsoft.Json 11.0.1, which has a high-severity advisory (GHSA-5crp-9r3c-p9vr).
+         Infrastructure references it directly to lift it to a patched version. -->
+    <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
   </ItemGroup>
   <ItemGroup Label="Api">
+    <PackageVersion Include="Hangfire.AspNetCore" Version="1.8.25" />
     <PackageVersion Include="Serilog.AspNetCore" Version="10.0.0" />
     <PackageVersion Include="Swashbuckle.AspNetCore" Version="10.3.1" />
   </ItemGroup>

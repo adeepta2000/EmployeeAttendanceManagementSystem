@@ -15,8 +15,14 @@ public sealed record AttendanceRecalculationRequested(
     DateOnly To,
     RecalculationReason Reason) : IDomainEvent;
 
-/// <summary>Why a recalculation was requested. Leave and regularization approvals join in later phases.</summary>
+/// <summary>Why a recalculation was requested. Leave approval joins in a later phase.</summary>
 public enum RecalculationReason
 {
     RosterChanged = 1,
+
+    /// <summary>An approved regularization now overlays the raw punches of the date (FR-3.5, BR-10).</summary>
+    RegularizationApproved = 2,
+
+    /// <summary>A device import added punches to dates that may already be processed (FR-3.3).</summary>
+    PunchesImported = 3,
 }

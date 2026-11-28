@@ -126,7 +126,7 @@ const weeklyOffOverride = z
   .transform((value) => value ?? null)
 
 /** From ≤ to, at most MAX_RANGE_DAYS days with both included. */
-function refineRange(range: { fromDate: string; toDate: string }, ctx: z.RefinementCtx) {
+export function refineRange(range: { fromDate: string; toDate: string }, ctx: z.RefinementCtx) {
   const days = differenceInCalendarDays(parseISO(range.toDate), parseISO(range.fromDate)) + 1
   if (Number.isNaN(days)) return
   if (days < 1) ctx.addIssue({ code: "custom", path: ["toDate"], message: m("validation.rangeOrder") })
