@@ -9,8 +9,8 @@ namespace Attendance.Application.Processing;
 
 /// <summary>
 /// Processes the affected dates again when an input of attendance processing changes (FR-2.5, spec §2.7): a
-/// roster change, an approved regularization or a punch import. So a change anywhere converges to the same
-/// result as processing from scratch.
+/// roster change, an approved regularization, a punch import, or leave approved or cancelled (FR-6.6, FR-6.7).
+/// So a change anywhere converges to the same result as processing from scratch.
 /// </summary>
 /// <remarks>
 /// It queues background jobs rather than processing inline: one bulk roster assignment can cover tens of

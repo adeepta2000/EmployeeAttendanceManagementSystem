@@ -27,6 +27,10 @@ internal sealed class AttendanceDailyConfiguration : IEntityTypeConfiguration<At
             .WithMany()
             .HasForeignKey(d => d.ShiftId);
 
+        builder.HasOne(d => d.LeaveApplication)
+            .WithMany()
+            .HasForeignKey(d => d.LeaveApplicationId);
+
         // Also serves the EmployeeId foreign key. Not filtered on IsDeleted: a removed row is restored, not duplicated.
         builder.HasIndex(d => new { d.EmployeeId, d.AttendanceDate })
             .IsUnique()

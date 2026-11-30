@@ -68,7 +68,18 @@
     "notFuture": "Choose today or an earlier date.",
     "regularizationTimes": "Give the corrected in time, out time or both.",
     "outAfterIn": "The out time must be after the in time. For a night shift, tick “Out time is the next day”.",
-    "rejectReason": "Say why you are rejecting it: the employee sees this, and it is kept with the request."
+    "rejectReason": "Say why you are rejecting it: the employee sees this, and it is kept with the request.",
+    "days": "Enter days from 0 to {max}, with at most two decimals.",
+    "signedDays": "Enter days within ±{max}, with at most two decimals (negative takes days away).",
+    "halfDays": "Enter whole or half days (e.g. 1 or 1.5), more than 0 and at most {max}.",
+    "wholeBetween": "Enter a whole number from {min} to {max}.",
+    "carryForwardOff": "Without carry-forward, the most days carried forward must be 0.",
+    "attachmentThresholdOff": "Set a threshold only when the leave type asks for a document.",
+    "maxBelowMin": "The most days per application can't be fewer than the fewest.",
+    "minWholeDays": "Without half days, the fewest days per application must be whole days.",
+    "oneHalfOnly": "A one-day application is the first half or the second half, not both.",
+    "attachmentType": "Attach a PDF, PNG or JPEG file.",
+    "attachmentSize": "Attach a file of at most {max} MB."
   },
   "auth": {
     "login": {
@@ -955,7 +966,9 @@
       },
       "leave": {
         "title": "Leave balances",
-        "notYet": "Your leave balances will show here once leave is set up in the system. Until then, ask HR for your balance."
+        "open": "My leave",
+        "available": "days available",
+        "none": "No leave balances for {year} yet. HR opens them at the start of the year."
       }
     },
     "day": {
@@ -1265,6 +1278,440 @@
       "ownRequestHint": "Nobody decides their own request. Another approver will.",
       "approve": "Approve",
       "reject": "Reject"
+    }
+  },
+  "leave": {
+    "days": "{count, plural, one {{days} day} other {{days} days}}",
+    "status": {
+      "Draft": "Draft",
+      "Pending": "Waiting for manager",
+      "ManagerApproved": "Waiting for HR",
+      "Approved": "Approved",
+      "Rejected": "Rejected",
+      "Cancelled": "Cancelled"
+    },
+    "apply": {
+      "back": "My leave",
+      "title": "Apply for leave",
+      "description": "Pick a leave type and dates. The panel shows what the application takes before you submit it.",
+      "leaveType": "Leave type",
+      "chooseType": "Choose a leave type",
+      "availableLabel": "Available:",
+      "unpaidNoBalance": "Unpaid leave: no balance is used.",
+      "noBalanceYet": "No balance for {year} yet. Ask HR to open it.",
+      "from": "From",
+      "to": "To",
+      "halfDayStart": "Half day: start at mid-shift",
+      "halfDayEnd": "Half day: back at mid-shift",
+      "dayLength": "How much of the day",
+      "single": {
+        "full": "Full day",
+        "firstHalf": "First half",
+        "secondHalf": "Second half"
+      },
+      "reason": "Reason",
+      "reasonHint": "Your manager sees this. Up to {max} characters.",
+      "attachment": "Attachment",
+      "chooseFile": "Choose file",
+      "replaceFile": "Replace file",
+      "removeFile": "Remove the file",
+      "attachmentOptional": "Optional: a PDF, PNG or JPEG of up to 5 MB.",
+      "attachmentAlways": "Required for this leave type.",
+      "attachmentOver": "Required over {count, plural, one {# day} other {# days}}.",
+      "attachmentMissing": "Attach the supporting document (a PDF, PNG or JPEG of up to 5 MB): this application needs one.",
+      "cancel": "Cancel",
+      "submit": "Submit application",
+      "submitting": "Submitting…",
+      "fixFirst": "Fix what the panel lists first.",
+      "submitted": "{type} applied for {range}. It's waiting for your manager.",
+      "panel": {
+        "label": "What this application takes",
+        "empty": "Pick a leave type and both dates to see the working days counted and your balance after approval.",
+        "workingDays": "{count, plural, =0 {No working days} one {# working day} other {# working days}}",
+        "halfDays": "{count, plural, one {# of them a half day} other {# of them half days}}: {total} days in all",
+        "weeklyOffsExcluded": "{count, plural, one {# weekly off excluded} other {# weekly offs excluded}}",
+        "holidaysExcluded": "{count, plural, one {# holiday excluded} other {# holidays excluded}}: {names}",
+        "nothingExcluded": "No weekly offs or holidays in these dates.",
+        "afterApproval": "Balance after approval:",
+        "afterApprovalYear": "{year} balance after approval:",
+        "noBalance": "no balance",
+        "unpaid": "Unpaid leave: your balance doesn't change.",
+        "attachmentRequired": "This application needs a supporting document.",
+        "showDays": "Show the days",
+        "portion": {
+          "Full": "Full day",
+          "FirstHalf": "First half",
+          "SecondHalf": "Second half"
+        },
+        "holiday": "Holiday",
+        "weeklyOff": "Weekly off"
+      },
+      "policy": {
+        "notice": "{count, plural, one {# day's notice} other {# days' notice}}",
+        "max": "at most {days} days at a time",
+        "manager": "approved by your manager",
+        "hr": "approved by your manager, then HR"
+      }
+    },
+    "cancel": {
+      "pendingTitle": "Withdraw this application?",
+      "approvedTitle": "Cancel this approved leave?",
+      "pendingEffect": "The reserved days go back to the balance straight away.",
+      "approvedEffect": "The days go back to the balance and those dates are recalculated as attendance.",
+      "reasonOptional": "Reason (optional)",
+      "reasonRequired": "Why is it being cancelled?",
+      "reasonMissing": "Say why approved leave is being cancelled: it is kept with the application.",
+      "keep": "Keep it",
+      "confirmPending": "Withdraw",
+      "confirmApproved": "Cancel leave"
+    },
+    "reject": {
+      "title": "Reject this application?",
+      "effect": "The reserved days go back to the balance. The employee sees your reason.",
+      "reason": "Reason for rejecting",
+      "cancel": "Cancel",
+      "confirm": "Reject"
+    },
+    "mine": {
+      "title": "My leave",
+      "description": "What you have left this year, and every application you've made.",
+      "apply": "Apply for leave",
+      "yearLabel": "Year",
+      "previousYear": "Previous year",
+      "nextYear": "Next year",
+      "noEmployee": "Your account isn't linked to an employee record, so there is no leave to show.",
+      "balancesLabel": "Balances for {year}",
+      "noTypes": "No leave types are set up yet. HR adds them.",
+      "history": "Applications in {year}",
+      "statusLabel": "Show",
+      "statuses": {
+        "all": "All",
+        "Pending": "Pending",
+        "Approved": "Approved",
+        "Rejected": "Rejected",
+        "Cancelled": "Cancelled"
+      },
+      "emptyYear": "No applications in {year}.",
+      "emptyStatus": "None with this status.",
+      "card": {
+        "available": "days available",
+        "meter": "{taken} taken and {pending} pending of {granted} granted",
+        "granted": "Granted",
+        "taken": "Taken",
+        "pending": "Pending",
+        "noBalance": "No balance for {year} yet. HR opens it.",
+        "unpaid": "Unpaid: no balance needed.",
+        "apply": "Apply"
+      },
+      "row": {
+        "halfStart": "starts mid-shift",
+        "halfEnd": "back mid-shift",
+        "applied": "applied {time}",
+        "approvedBy": "Approved by {name}, {time}",
+        "rejectedBy": "Rejected by {name}, {time}",
+        "cancelReason": "Cancelled: “{reason}”",
+        "attachment": "Attachment",
+        "withdraw": "Withdraw",
+        "cancel": "Cancel leave"
+      }
+    },
+    "types": {
+      "title": "Leave types",
+      "description": "Each type's entitlement and the rules every application of it is checked against.",
+      "add": "Add leave type",
+      "listLabel": "Leave types",
+      "search": "Search leave types",
+      "searchPlaceholder": "Name or code",
+      "status": "Show",
+      "statuses": {
+        "active": "Active",
+        "retired": "Retired",
+        "all": "All"
+      },
+      "emptyFiltered": "No leave type matches.",
+      "empty": {
+        "active": "No leave types yet.",
+        "retired": "No retired leave types.",
+        "all": "No leave types yet."
+      },
+      "listSummary": "{days} days a year · {paid, select, paid {paid} other {unpaid}}{hr, select, yes { · HR approves} other {}}",
+      "pick": {
+        "title": "Pick a leave type",
+        "body": "Choose one on the left to see its policy.",
+        "bodyWrite": "Choose one on the left to see or change its policy, or add a new one."
+      },
+      "newTitle": "New leave type",
+      "readOnly": "You can see this policy, but changing it needs the leave configuration permission.",
+      "retiredNotice": "This type is retired: it takes no new applications. Restore it to change it.",
+      "saved": "{name} saved. New applications follow the new policy.",
+      "created": "{name} added.",
+      "retire": {
+        "action": "Retire",
+        "title": "Retire {name}?",
+        "description": "It takes no new applications. Applications already made, and balances, stay as they are.",
+        "confirm": "Retire",
+        "done": "{name} retired."
+      },
+      "restore": {
+        "action": "Restore",
+        "title": "Restore {name}?",
+        "description": "Employees can apply for it again.",
+        "confirm": "Restore",
+        "done": "{name} restored."
+      },
+      "form": {
+        "identity": "Name",
+        "code": "Code",
+        "name": "Name",
+        "entitlement": "Entitlement",
+        "annual": "Days a year",
+        "daysUnit": "days",
+        "isPaid": "Paid leave",
+        "isPaidHint": "Paid leave uses a balance; unpaid leave doesn't.",
+        "carryForward": "Unused days carry forward to next year",
+        "maxCarryForward": "At most",
+        "applications": "Applications",
+        "minDays": "Fewest days",
+        "maxDays": "Most days",
+        "blankNoLimit": "Blank: no limit.",
+        "notice": "Notice",
+        "noticeHint": "Calendar days before the first day; 0 also allows applying afterwards.",
+        "halfDay": "Half days allowed",
+        "halfDayHint": "On the first or last day of an application.",
+        "attachment": "Supporting document",
+        "requiresAttachment": "Ask for a document (e.g. a medical certificate)",
+        "requiresAttachmentHint": "A PDF, PNG or JPEG uploaded with the application.",
+        "attachmentAfter": "Only for applications over",
+        "attachmentAfterHint": "Blank: every application.",
+        "approval": "Approval",
+        "hrApproval": "HR approves after the manager",
+        "hrApprovalHint": "Applications already made keep the path they were submitted with.",
+        "cancel": "Cancel",
+        "save": "Save changes",
+        "create": "Add leave type",
+        "saving": "Saving…"
+      },
+      "summary": {
+        "title": "The policy in plain words",
+        "paid": "{days} paid days a year.",
+        "paidNoFigure": "Paid leave, from a yearly balance.",
+        "unpaid": "Unpaid: no balance is kept or used.",
+        "carry": "Up to {days} unused days carry into next year.",
+        "noCarry": "Unused days lapse at the end of the year.",
+        "notice": "Apply at least {count, plural, one {# day} other {# days}} before the first day.",
+        "noNotice": "No notice needed: it can be applied for afterwards, e.g. for sickness.",
+        "minMax": "Each application is {min} to {max} days.",
+        "min": "Each application is at least {min} days.",
+        "max": "Each application is at most {max} days.",
+        "halfDay": "Half days are allowed at either end.",
+        "noHalfDay": "Whole days only.",
+        "attachmentAlways": "Every application needs a supporting document.",
+        "attachmentOver": "Applications over {count, plural, one {# day} other {# days}} need a supporting document.",
+        "manager": "The reporting manager approves.",
+        "hr": "The reporting manager approves, then HR.",
+        "weekends": "Weekly offs and holidays inside the dates aren't counted."
+      }
+    },
+    "ledger": {
+      "title": "Leave ledger",
+      "description": "How each balance came to be: what was granted and what every application took.",
+      "openYear": "Open {year} balances",
+      "filtersLabel": "Choose the ledger",
+      "employeePlaceholder": "All employees: pick one for their ledger",
+      "typeFilter": "Leave type",
+      "allTypes": "All leave types",
+      "yearLabel": "Year",
+      "previousYear": "Previous year",
+      "nextYear": "Next year",
+      "columns": {
+        "employee": "Employee",
+        "type": "Leave type",
+        "granted": "Granted",
+        "taken": "Taken",
+        "pending": "Pending",
+        "available": "Available",
+        "date": "Date",
+        "entry": "Entry",
+        "status": "Status",
+        "change": "Days",
+        "running": "Running",
+        "actions": "Actions"
+      },
+      "emptyYear": "No balances for {year}.",
+      "emptyYearConfigure": "No balances for {year} yet. Open them with “Open {year} balances”.",
+      "employeeYear": "{name} ({code}), {year}",
+      "nothingThisYear": "No balances or applications in {year}.",
+      "noBalanceFor": "No balance yet for:",
+      "editBalance": "Edit balance",
+      "addBalance": "Add balance",
+      "noBalance": "No balance for {year}.",
+      "unpaid": "Unpaid leave: no balance is kept.",
+      "noEntries": "Nothing yet.",
+      "cancel": "Cancel",
+      "figures": {
+        "opening": "Opening",
+        "carried": "Carried fwd",
+        "accrued": "Accrued",
+        "adjustment": "Adjustment",
+        "taken": "Taken",
+        "pending": "Pending",
+        "available": "Available"
+      },
+      "entry": {
+        "opening": "Opening balance",
+        "carried": "Carried forward from {year}",
+        "accrued": "Accrued",
+        "adjustment": "Adjustment",
+        "application": "Leave {range} ({days} days this year)"
+      },
+      "effect": {
+        "granted": "Granted",
+        "taken": "taken",
+        "reserved": "reserved",
+        "released": "given back"
+      },
+      "edit": {
+        "title": "{type} balance, {year}",
+        "description": "Set what was granted. Taken and pending days move only with applications.",
+        "opening": "Opening",
+        "carried": "Carried forward",
+        "accrued": "Accrued",
+        "adjustment": "Adjustment",
+        "adjustmentHint": "A correction; may be negative.",
+        "days": "days",
+        "movedByApplications": "Applications have taken {taken} and reserve {pending} days; the granted days can't go below that.",
+        "cancel": "Cancel",
+        "save": "Save balance",
+        "saved": "{type} balance for {year} saved."
+      },
+      "initialize": {
+        "title": "Open {year} balances?",
+        "description": "Every active employee in your scope employed in that year gets a balance: the yearly entitlement, plus carry-forward from {previous} where the type allows it. Balances that already exist stay as they are.",
+        "type": "Leave type",
+        "allTypes": "Every active leave type",
+        "cancel": "Cancel",
+        "confirm": "Open {year} balances",
+        "done": "{created, plural, one {# balance} other {# balances}} opened for {year}; {existing} already existed."
+      }
+    }
+  },
+  "approvals": {
+    "title": "Approvals",
+    "description": "Everything waiting on your decision.",
+    "tabsLabel": "Request type",
+    "tabs": {
+      "leave": "Leave",
+      "overtime": "Overtime",
+      "regularization": "Regularization"
+    },
+    "soon": "soon",
+    "countLabel": "{count} waiting",
+    "listLabel": {
+      "leave": "Leave applications waiting for you",
+      "overtime": "Overtime waiting for you",
+      "regularization": "Corrections waiting for you"
+    },
+    "checkAll": "Select all",
+    "checkOne": "Select {name}",
+    "checked": "{count} selected",
+    "approveChecked": "Approve {count}",
+    "waiting": {
+      "leave": "{count, plural, one {# application} other {# applications}}, soonest first",
+      "regularization": "{count, plural, one {# correction} other {# corrections}}"
+    },
+    "overtime": {
+      "title": "Overtime approvals come next",
+      "body": "Overtime records and their approvals arrive with the overtime module. Nothing is waiting here yet."
+    },
+    "empty": {
+      "title": "Nothing waiting on you.",
+      "leave": "No leave applications need your decision.",
+      "regularization": "No attendance corrections need your decision.",
+      "recent": "See recent decisions"
+    },
+    "detailLabel": "Request details",
+    "detailEmpty": "When something arrives, its details show here.",
+    "detailPick": "Pick a request on the left.",
+    "close": "Close",
+    "comment": "Comment (optional when approving)",
+    "approve": "Approve",
+    "reject": "Reject",
+    "keys": {
+      "move": "move",
+      "approve": "approve",
+      "reject": "reject",
+      "check": "select",
+      "open": "open",
+      "clear": "clear selection"
+    },
+    "undo": {
+      "undo": "Undo",
+      "undone": "Undone. Nothing was sent.",
+      "approved": {
+        "leave": "Approved {name}'s leave.",
+        "regularization": "Approved {name}'s correction."
+      },
+      "approvedMany": "Approved {count} requests.",
+      "failed": "{name}: {reason}"
+    },
+    "row": {
+      "leaves": "{days} days left after approval",
+      "noBalance": "No balance for these dates",
+      "unpaid": "Unpaid",
+      "hrLevel": "HR step",
+      "in": "In",
+      "out": "Out"
+    },
+    "bulk": {
+      "title": "{count, plural, one {Approve # request?} other {Approve # requests?}}",
+      "description": "Each is approved as it stands, without a comment. You can undo for 5 seconds.",
+      "leaves": "{days} left",
+      "cancel": "Cancel",
+      "confirm": "Approve {count}"
+    },
+    "leave": {
+      "applied": "applied {time}",
+      "type": "Leave type",
+      "unpaid": "Unpaid",
+      "dates": "Dates",
+      "balanceAfter": "Balance after approval",
+      "noBalanceUsed": "No balance used",
+      "noBalance": "No balance",
+      "to": "becomes",
+      "hrLevel": "The manager has approved this; it now needs HR's decision.",
+      "daysLabel": "Days taken",
+      "portion": {
+        "FirstHalf": "first half",
+        "SecondHalf": "second half"
+      },
+      "reason": "Reason",
+      "attachment": "Open the attachment",
+      "trail": "So far",
+      "trailApproved": "{level, select, Hr {HR} other {Manager}}: approved by {name}, {time}",
+      "trailRejected": "{level, select, Hr {HR} other {Manager}}: rejected by {name}, {time}",
+      "alsoAway": "Also away on these dates",
+      "nobodyElse": "Nobody else you can see.",
+      "andMore": "and {count} more",
+      "recent": "Their recent leave",
+      "noRecent": "No other applications."
+    },
+    "regularization": {
+      "raised": "raised {time}",
+      "date": "Date",
+      "requestedIn": "Requested in",
+      "requestedOut": "Requested out",
+      "reason": "Their reason",
+      "recorded": "What was recorded",
+      "recordedUnavailable": "The recorded day couldn't be loaded.",
+      "noPunches": "No punches",
+      "direction": {
+        "In": "in",
+        "Out": "out",
+        "Unknown": "punch"
+      },
+      "shift": "Shift {code}, {start}–{end}",
+      "worked": "worked {time}",
+      "effect": "Approving layers these times over the raw punches and recalculates the day. The raw punches stay as they are."
     }
   }
 }

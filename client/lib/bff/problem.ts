@@ -31,6 +31,8 @@ export const BffErrors = {
     problem(403, "auth.password_change_required", "Change your password before doing anything else."),
   notFound: () => problem(404, "route.not_found", "There is no such API route."),
   invalidJson: () => problem(400, "request.invalid_json", "The request body isn't valid JSON."),
+  invalidForm: () => problem(400, "request.invalid_form", "The request body isn't a valid form upload."),
+  tooLarge: () => problem(413, "request.too_large", "The upload is too large. Attach a file of at most 5 MB."),
 }
 
 const titles: Record<number, string> = {
@@ -39,6 +41,7 @@ const titles: Record<number, string> = {
   403: "Forbidden",
   404: "Not Found",
   409: "Conflict",
+  413: "Content Too Large",
   501: "Not Implemented",
   503: "Service Unavailable",
 }

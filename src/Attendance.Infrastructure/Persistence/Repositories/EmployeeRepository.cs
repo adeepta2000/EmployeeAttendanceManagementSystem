@@ -1,5 +1,6 @@
 using Attendance.Application.Common.Security;
 using Attendance.Domain.Capture;
+using Attendance.Domain.Leave;
 using Attendance.Application.Organization.Abstractions;
 using Attendance.Application.Organization.Employees;
 using Attendance.Domain.Organization;
@@ -231,5 +232,29 @@ internal static class EmployeeScopeQueryExtensions
 
         var ids = scope.EmployeeIds.ToArray();
         return rows.Where(d => EF.Parameter(ids).Contains(d.EmployeeId));
+    }
+
+    /// <summary>The same filter for leave balances, applied to the balance's employee.</summary>
+    public static IQueryable<LeaveBalance> InScope(this IQueryable<LeaveBalance> balances, EmployeeScope scope)
+    {
+        if (scope.IsCompanyWide)
+        {
+            return balances;
+        }
+
+        var ids = scope.EmployeeIds.ToArray();
+        return balances.Where(b => EF.Parameter(ids).Contains(b.EmployeeId));
+    }
+
+    /// <summary>The same filter for leave applications, applied to the applicant.</summary>
+    public static IQueryable<LeaveApplication> InScope(this IQueryable<LeaveApplication> applications, EmployeeScope scope)
+    {
+        if (scope.IsCompanyWide)
+        {
+            return applications;
+        }
+
+        var ids = scope.EmployeeIds.ToArray();
+        return applications.Where(a => EF.Parameter(ids).Contains(a.EmployeeId));
     }
 }

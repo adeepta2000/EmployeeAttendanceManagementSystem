@@ -15,6 +15,20 @@ import {
 } from "@/lib/schemas/attendance"
 
 import {
+  approveLeaveSchema,
+  cancelLeaveSchema,
+  initializeLeaveBalancesSchema,
+  LEAVE_ATTACHMENT_MAX_BYTES,
+  LEAVE_ATTACHMENT_TYPES,
+  leaveApplicationListQuerySchema,
+  leaveBalanceListQuerySchema,
+  leavePreviewSchema,
+  leaveSubmitFieldsSchema,
+  leaveTypeSchema,
+  rejectLeaveSchema,
+  setLeaveBalanceSchema,
+} from "@/lib/schemas/leave"
+import {
   activeFilterQuerySchema,
   deactivateEmployeeSchema,
   departmentSchema,
@@ -44,11 +58,25 @@ import {
  * Bodies and query strings are re-serialized from the parsed values, so fields a schema doesn't know
  * never reach the API (mass assignment, §2.6). `:id` segments must be PublicIds (GUIDs).
  */
-type BackendRoute = {
+export type BackendRoute = {
   method: "GET" | "POST" | "PUT" | "DELETE"
   pattern: string
   query?: z.ZodType<Record<string, unknown>>
   body?: z.ZodType
+  /**
+   * A multipart/form-data body instead of JSON: its text fields must pass `fields`, and the one file
+   * allowed must pass `file` (extension, MIME type, size). It is rebuilt from the parsed values before
+   * it goes on, like a JSON body.
+   */
+  multipart?: { fields: z.ZodType<Record<string, unknown>>; file: MultipartFile }
+}
+
+export type MultipartFile = {
+  /** The form field that carries the file. */
+  name: string
+  maxBytes: number
+  /** Allowed extensions (lower case, with the dot) and the MIME types each may be sent as. */
+  types: Record<string, readonly string[]>
 }
 
 const routes: BackendRoute[] = [
@@ -124,6 +152,33 @@ const routes: BackendRoute[] = [
   { method: "POST", pattern: "regularizations/:id/cancel" },
   { method: "POST", pattern: "regularizations/:id/approve", body: approveRegularizationSchema },
   { method: "POST", pattern: "regularizations/:id/reject", body: rejectRegularizationSchema },
+
+  // Leave (Phase 4): screens 8, 9, 14, 24 and 31.
+  { method: "GET", pattern: "leave-types", query: activeFilterQuerySchema },
+  { method: "POST", pattern: "leave-types", body: leaveTypeSchema },
+  { method: "GET", pattern: "leave-types/:id" },
+  { method: "PUT", pattern: "leave-types/:id", body: leaveTypeSchema },
+  { method: "POST", pattern: "leave-types/:id/deactivate" },
+  { method: "POST", pattern: "leave-types/:id/activate" },
+  { method: "GET", pattern: "leave-balances", query: leaveBalanceListQuerySchema },
+  { method: "PUT", pattern: "leave-balances", body: setLeaveBalanceSchema },
+  { method: "POST", pattern: "leave-balances/initialize", body: initializeLeaveBalancesSchema },
+  { method: "GET", pattern: "leave-applications", query: leaveApplicationListQuerySchema },
+  { method: "POST", pattern: "leave-applications/preview", body: leavePreviewSchema },
+  {
+    method: "POST",
+    pattern: "leave-applications",
+    multipart: {
+      fields: leaveSubmitFieldsSchema,
+      file: { name: "attachment", maxBytes: LEAVE_ATTACHMENT_MAX_BYTES, types: LEAVE_ATTACHMENT_TYPES },
+    },
+  },
+  { method: "GET", pattern: "leave-applications/:id" },
+  // The supporting document streams through as-is (content-type and content-disposition pass back).
+  { method: "GET", pattern: "leave-applications/:id/attachment" },
+  { method: "POST", pattern: "leave-applications/:id/approve", body: approveLeaveSchema },
+  { method: "POST", pattern: "leave-applications/:id/reject", body: rejectLeaveSchema },
+  { method: "POST", pattern: "leave-applications/:id/cancel", body: cancelLeaveSchema },
 ]
 
 const guid = z.guid()

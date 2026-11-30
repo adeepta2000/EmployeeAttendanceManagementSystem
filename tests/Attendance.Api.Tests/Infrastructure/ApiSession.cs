@@ -38,6 +38,9 @@ public sealed class ApiSession(HttpClient client, string accessToken, TestUser u
         return SendAsync(HttpMethod.Post, path, form);
     }
 
+    /// <summary>Posts multipart/form-data built by the caller, e.g. a leave application with its attachment.</summary>
+    public Task<HttpResponseMessage> PostFormAsync(string path, MultipartFormDataContent form) => SendAsync(HttpMethod.Post, path, form);
+
     public void Dispose() => client.Dispose();
 
     private Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, HttpContent? content)

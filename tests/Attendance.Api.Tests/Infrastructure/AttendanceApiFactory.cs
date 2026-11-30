@@ -39,6 +39,12 @@ public class AttendanceApiFactory : WebApplicationFactory<Program>, IAsyncLifeti
     /// <summary>Every attendance recalculation the app requested.</summary>
     public CapturingRecalculationHandler Recalculations { get; } = new();
 
+    /// <summary>The locked attendance months (FR-10.1); none until a test locks one.</summary>
+    public TestPeriodLocks PeriodLocks { get; } = new();
+
+    /// <summary>Where uploaded attachments go: a folder of this run's own, removed afterwards.</summary>
+    public string UploadDirectory { get; } = Path.Combine(Path.GetTempPath(), "nordwin-attendance-tests", Guid.NewGuid().ToString("N"));
+
     public async ValueTask InitializeAsync()
     {
         await _sqlServer.StartAsync(Ct);
@@ -49,6 +55,10 @@ public class AttendanceApiFactory : WebApplicationFactory<Program>, IAsyncLifeti
     {
         await base.DisposeAsync();
         await _sqlServer.DisposeAsync();
+        if (Directory.Exists(UploadDirectory))
+        {
+            Directory.Delete(UploadDirectory, recursive: true);
+        }
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -60,6 +70,7 @@ public class AttendanceApiFactory : WebApplicationFactory<Program>, IAsyncLifeti
         builder.UseSetting("Serilog:MinimumLevel:Default", "Error");
         // No Hangfire server: processing requests run on the in-memory background queue (DrainBackgroundWorkAsync).
         builder.UseSetting("Jobs:Enabled", "false");
+        builder.UseSetting("Storage:RootDirectory", UploadDirectory);
         ConfigureSettings(builder);
 
         builder.ConfigureTestServices(services =>
@@ -69,6 +80,8 @@ public class AttendanceApiFactory : WebApplicationFactory<Program>, IAsyncLifeti
             services.RemoveAll<IEmailSender>();
             services.AddSingleton<IEmailSender>(Emails);
             services.AddSingleton<IDomainEventHandler<AttendanceRecalculationRequested>>(Recalculations);
+            services.RemoveAll<IAttendancePeriodLocks>();
+            services.AddSingleton<IAttendancePeriodLocks>(PeriodLocks);
         });
     }
 

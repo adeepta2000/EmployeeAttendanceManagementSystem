@@ -541,6 +541,383 @@ namespace Attendance.Infrastructure.Persistence.Migrations
                     b.ToTable("UserRoles", (string)null);
                 });
 
+            modelBuilder.Entity("Attendance.Domain.Leave.LeaveApplication", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("AppliedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("AttachmentPath")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("CancelReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("CancelledAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<long>("EmployeeId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateOnly>("FromDate")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsHalfDayEnd")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsHalfDayStart")
+                        .HasColumnType("bit");
+
+                    b.Property<long>("LeaveTypeId")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<bool>("RequiresHrApproval")
+                        .HasColumnType("bit");
+
+                    b.Property<byte>("Status")
+                        .IsConcurrencyToken()
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateOnly>("ToDate")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("TotalDays")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LeaveTypeId");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique();
+
+                    b.HasIndex("Status", "FromDate")
+                        .HasDatabaseName("IX_LeaveApplications_Status_FromDate");
+
+                    b.HasIndex("EmployeeId", "FromDate", "ToDate")
+                        .HasDatabaseName("IX_LeaveApplications_Employee_Dates");
+
+                    b.ToTable("LeaveApplications", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_LeaveApplications_Cancelled", "CASE WHEN [Status] = 6 THEN 1 ELSE 0 END = CASE WHEN [CancelledAtUtc] IS NOT NULL THEN 1 ELSE 0 END");
+
+                            t.HasCheckConstraint("CK_LeaveApplications_Dates", "[ToDate] >= [FromDate]");
+
+                            t.HasCheckConstraint("CK_LeaveApplications_TotalDays", "[TotalDays] > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Attendance.Domain.Leave.LeaveApplicationDay", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<byte>("DayPortion")
+                        .HasColumnType("tinyint");
+
+                    b.Property<long>("EmployeeId")
+                        .HasColumnType("bigint");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<long>("LeaveApplicationId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateOnly>("LeaveDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LeaveApplicationId");
+
+                    b.HasIndex("EmployeeId", "LeaveDate")
+                        .IsUnique()
+                        .HasDatabaseName("UX_LeaveApplicationDays_Employee_Date")
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.ToTable("LeaveApplicationDays", (string)null);
+                });
+
+            modelBuilder.Entity("Attendance.Domain.Leave.LeaveApproval", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("ActionedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte>("ApprovalLevel")
+                        .HasColumnType("tinyint");
+
+                    b.Property<long>("ApproverId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<long>("LeaveApplicationId")
+                        .HasColumnType("bigint");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApproverId");
+
+                    b.HasIndex("LeaveApplicationId");
+
+                    b.ToTable("LeaveApprovals", (string)null);
+                });
+
+            modelBuilder.Entity("Attendance.Domain.Leave.LeaveBalance", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal>("AccruedDays")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<decimal>("AdjustmentDays")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<decimal>("AvailableDays")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasPrecision(7, 2)
+                        .HasColumnType("decimal(7,2)")
+                        .HasComputedColumnSql("[OpeningDays] + [AccruedDays] + [CarriedForwardDays] + [AdjustmentDays] - [TakenDays] - [PendingDays]", true);
+
+                    b.Property<decimal>("CarriedForwardDays")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<long>("EmployeeId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("LeaveTypeId")
+                        .HasColumnType("bigint");
+
+                    b.Property<decimal>("OpeningDays")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<decimal>("PendingDays")
+                        .IsConcurrencyToken()
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("TakenDays")
+                        .IsConcurrencyToken()
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LeaveTypeId");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique();
+
+                    b.HasIndex("EmployeeId", "LeaveTypeId", "Year")
+                        .IsUnique()
+                        .HasDatabaseName("UX_LeaveBalances_Employee_Type_Year");
+
+                    b.ToTable("LeaveBalances", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_LeaveBalances_Days", "[OpeningDays] >= 0 AND [AccruedDays] >= 0 AND [CarriedForwardDays] >= 0 AND [TakenDays] >= 0 AND [PendingDays] >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Attendance.Domain.Leave.LeaveType", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<bool>("AllowCarryForward")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("AllowHalfDay")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal>("AnnualEntitlementDays")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<int?>("AttachmentRequiredAfterDays")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsPaid")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal>("MaxCarryForwardDays")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<decimal?>("MaxDaysPerApplication")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<decimal?>("MinDaysPerApplication")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("NoticeDays")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("RequiresAttachment")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("RequiresHrApproval")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("PublicId")
+                        .IsUnique();
+
+                    b.ToTable("LeaveTypes", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_LeaveTypes_Days", "[AnnualEntitlementDays] >= 0 AND [MaxCarryForwardDays] >= 0 AND [NoticeDays] >= 0");
+
+                            t.HasCheckConstraint("CK_LeaveTypes_DaysPerApplication", "[MinDaysPerApplication] IS NULL OR [MaxDaysPerApplication] IS NULL OR [MinDaysPerApplication] <= [MaxDaysPerApplication]");
+                        });
+                });
+
             modelBuilder.Entity("Attendance.Domain.Organization.Department", b =>
                 {
                     b.Property<long>("Id")
@@ -887,6 +1264,9 @@ namespace Attendance.Infrastructure.Persistence.Migrations
                     b.Property<int>("LateInMinutes")
                         .HasColumnType("int");
 
+                    b.Property<long?>("LeaveApplicationId")
+                        .HasColumnType("bigint");
+
                     b.Property<int>("OtMinutes")
                         .HasColumnType("int");
 
@@ -918,6 +1298,8 @@ namespace Attendance.Infrastructure.Persistence.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("LeaveApplicationId");
 
                     b.HasIndex("PublicId")
                         .IsUnique();
@@ -1477,6 +1859,80 @@ namespace Attendance.Infrastructure.Persistence.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Attendance.Domain.Leave.LeaveApplication", b =>
+                {
+                    b.HasOne("Attendance.Domain.Organization.Employee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Attendance.Domain.Leave.LeaveType", "LeaveType")
+                        .WithMany()
+                        .HasForeignKey("LeaveTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Employee");
+
+                    b.Navigation("LeaveType");
+                });
+
+            modelBuilder.Entity("Attendance.Domain.Leave.LeaveApplicationDay", b =>
+                {
+                    b.HasOne("Attendance.Domain.Organization.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Attendance.Domain.Leave.LeaveApplication", "LeaveApplication")
+                        .WithMany("Days")
+                        .HasForeignKey("LeaveApplicationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("LeaveApplication");
+                });
+
+            modelBuilder.Entity("Attendance.Domain.Leave.LeaveApproval", b =>
+                {
+                    b.HasOne("Attendance.Domain.Organization.Employee", "Approver")
+                        .WithMany()
+                        .HasForeignKey("ApproverId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Attendance.Domain.Leave.LeaveApplication", "LeaveApplication")
+                        .WithMany("Approvals")
+                        .HasForeignKey("LeaveApplicationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Approver");
+
+                    b.Navigation("LeaveApplication");
+                });
+
+            modelBuilder.Entity("Attendance.Domain.Leave.LeaveBalance", b =>
+                {
+                    b.HasOne("Attendance.Domain.Organization.Employee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Attendance.Domain.Leave.LeaveType", "LeaveType")
+                        .WithMany()
+                        .HasForeignKey("LeaveTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Employee");
+
+                    b.Navigation("LeaveType");
+                });
+
             modelBuilder.Entity("Attendance.Domain.Organization.Department", b =>
                 {
                     b.HasOne("Attendance.Domain.Organization.Employee", "HeadEmployee")
@@ -1550,12 +2006,19 @@ namespace Attendance.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Attendance.Domain.Leave.LeaveApplication", "LeaveApplication")
+                        .WithMany()
+                        .HasForeignKey("LeaveApplicationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Attendance.Domain.Scheduling.Shift", "Shift")
                         .WithMany()
                         .HasForeignKey("ShiftId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Employee");
+
+                    b.Navigation("LeaveApplication");
 
                     b.Navigation("Shift");
                 });
@@ -1640,6 +2103,13 @@ namespace Attendance.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Attendance.Domain.Identity.User", b =>
                 {
                     b.Navigation("UserRoles");
+                });
+
+            modelBuilder.Entity("Attendance.Domain.Leave.LeaveApplication", b =>
+                {
+                    b.Navigation("Approvals");
+
+                    b.Navigation("Days");
                 });
 
             modelBuilder.Entity("Attendance.Domain.Scheduling.Holiday", b =>

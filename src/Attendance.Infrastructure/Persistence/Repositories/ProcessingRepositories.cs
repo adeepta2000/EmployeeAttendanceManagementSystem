@@ -2,6 +2,7 @@ using Attendance.Application.Common.Security;
 using Attendance.Application.Processing.Abstractions;
 using Attendance.Application.Processing.Daily;
 using Attendance.Domain.Capture;
+using Attendance.Domain.Leave;
 using Attendance.Domain.Processing;
 using Attendance.Shared.Paging;
 using Microsoft.EntityFrameworkCore;
@@ -49,6 +50,22 @@ internal sealed class AttendanceProcessingRepository(AttendanceDbContext db) : I
                 && r.AttendanceDate >= from
                 && r.AttendanceDate <= to
                 && r.Status == RegularizationStatus.Approved)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<ProcessingLeaveDay>> LoadApprovedLeaveDaysAsync(
+        IReadOnlyCollection<long> employeeIds, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
+        var ids = employeeIds.ToArray();
+
+        // Live days only (the soft-delete filter): a rejected or cancelled application's days are released.
+        // A seek on UX_LeaveApplicationDays_Employee_Date per employee.
+        return await db.LeaveApplicationDays.AsNoTracking()
+            .Where(d => EF.Parameter(ids).Contains(d.EmployeeId)
+                && d.LeaveDate >= from
+                && d.LeaveDate <= to
+                && d.LeaveApplication.Status == LeaveApplicationStatus.Approved)
+            .Select(d => new ProcessingLeaveDay(d.EmployeeId, d.LeaveDate, d.DayPortion, d.LeaveApplicationId))
             .ToListAsync(cancellationToken);
     }
 

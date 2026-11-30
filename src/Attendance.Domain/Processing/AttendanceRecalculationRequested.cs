@@ -15,7 +15,7 @@ public sealed record AttendanceRecalculationRequested(
     DateOnly To,
     RecalculationReason Reason) : IDomainEvent;
 
-/// <summary>Why a recalculation was requested. Leave approval joins in a later phase.</summary>
+/// <summary>Why a recalculation was requested.</summary>
 public enum RecalculationReason
 {
     RosterChanged = 1,
@@ -25,4 +25,10 @@ public enum RecalculationReason
 
     /// <summary>A device import added punches to dates that may already be processed (FR-3.3).</summary>
     PunchesImported = 3,
+
+    /// <summary>Leave was finally approved, so its dates become OnLeave (FR-6.6).</summary>
+    LeaveApproved = 4,
+
+    /// <summary>Approved leave was cancelled, so its dates are attendance days again (FR-6.7).</summary>
+    LeaveCancelled = 5,
 }

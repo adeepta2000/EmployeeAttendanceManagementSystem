@@ -1,6 +1,7 @@
 using Attendance.Domain.Capture;
 using Attendance.Domain.Common;
 using Attendance.Domain.Identity;
+using Attendance.Domain.Leave;
 using Attendance.Domain.Organization;
 using Attendance.Domain.Processing;
 using Attendance.Domain.Scheduling;
@@ -47,6 +48,7 @@ public sealed class AttendanceModelTests
     [InlineData(typeof(Employee), nameof(Employee.EmployeeCode))]
     [InlineData(typeof(Shift), nameof(Shift.Code))]
     [InlineData(typeof(WeeklyOffPattern), nameof(WeeklyOffPattern.Name))]
+    [InlineData(typeof(LeaveType), nameof(LeaveType.Code))]
     public void Business_keys_are_unique(Type entity, string property)
     {
         using var context = CreateContext();
@@ -160,6 +162,55 @@ public sealed class AttendanceModelTests
             && i.GetFilter() == "[Status] = 1 AND [IsDeleted] = 0"
             && i.Properties.Select(p => p.Name).SequenceEqual(new[] { nameof(AttendanceRegularization.EmployeeId), nameof(AttendanceRegularization.AttendanceDate) }));
         typeof(ISoftDeletable).IsAssignableFrom(typeof(AttendanceRegularization)).Should().BeTrue();
+    }
+
+    [Fact]
+    public void A_leave_balance_is_unique_per_employee_type_and_year_with_the_spec_computed_available_days()
+    {
+        using var context = CreateContext();
+        var entity = context.Model.FindEntityType(typeof(LeaveBalance))!;
+
+        entity.GetIndexes().Should().Contain(i => i.IsUnique
+            && i.GetDatabaseName() == "UX_LeaveBalances_Employee_Type_Year"
+            && i.Properties.Select(p => p.Name).SequenceEqual(new[] { nameof(LeaveBalance.EmployeeId), nameof(LeaveBalance.LeaveTypeId), nameof(LeaveBalance.Year) }));
+
+        var available = entity.FindProperty(nameof(LeaveBalance.AvailableDays))!;
+        available.GetComputedColumnSql().Should().Be(
+            "[OpeningDays] + [AccruedDays] + [CarriedForwardDays] + [AdjustmentDays] - [TakenDays] - [PendingDays]");
+        available.GetIsStored().Should().BeTrue();
+
+        // BR-13: two requests moving days on the same balance can't both save.
+        entity.FindProperty(nameof(LeaveBalance.PendingDays))!.IsConcurrencyToken.Should().BeTrue();
+        entity.FindProperty(nameof(LeaveBalance.TakenDays))!.IsConcurrencyToken.Should().BeTrue();
+        entity.FindProperty(nameof(LeaveBalance.OpeningDays))!.GetPrecision().Should().Be(5);
+        entity.FindProperty(nameof(LeaveBalance.OpeningDays))!.GetScale().Should().Be(2);
+    }
+
+    [Fact]
+    public void A_live_leave_day_is_unique_per_employee_and_date_and_released_days_dont_count()
+    {
+        using var context = CreateContext();
+        var indexes = context.Model.FindEntityType(typeof(LeaveApplicationDay))!.GetIndexes().ToDictionary(i => i.GetDatabaseName()!);
+
+        var key = indexes["UX_LeaveApplicationDays_Employee_Date"];
+        key.IsUnique.Should().BeTrue();
+        key.GetFilter().Should().Be("[IsDeleted] = 0");
+        key.Properties.Select(p => p.Name).Should().Equal(nameof(LeaveApplicationDay.EmployeeId), nameof(LeaveApplicationDay.LeaveDate));
+        typeof(ISoftDeletable).IsAssignableFrom(typeof(LeaveApplicationDay)).Should().BeTrue();
+    }
+
+    [Fact]
+    public void Leave_applications_are_soft_deletable_with_a_status_concurrency_token_and_an_append_only_trail()
+    {
+        using var context = CreateContext();
+        var entity = context.Model.FindEntityType(typeof(LeaveApplication))!;
+
+        entity.FindProperty(nameof(LeaveApplication.Status))!.IsConcurrencyToken.Should().BeTrue();
+        entity.FindProperty(nameof(LeaveApplication.Reason))!.GetMaxLength().Should().Be(1000);
+        typeof(ISoftDeletable).IsAssignableFrom(typeof(LeaveApplication)).Should().BeTrue();
+        typeof(IAppendOnly).IsAssignableFrom(typeof(LeaveApproval)).Should().BeTrue();
+        context.Model.FindEntityType(typeof(AttendanceDaily))!.FindProperty(nameof(AttendanceDaily.LeaveApplicationId))!
+            .GetContainingForeignKeys().Should().ContainSingle(fk => fk.PrincipalEntityType.ClrType == typeof(LeaveApplication));
     }
 
     [Fact]

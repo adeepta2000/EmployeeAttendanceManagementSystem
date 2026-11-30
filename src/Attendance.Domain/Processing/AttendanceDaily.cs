@@ -1,4 +1,5 @@
 using Attendance.Domain.Common;
+using Attendance.Domain.Leave;
 using Attendance.Domain.Organization;
 using Attendance.Domain.Scheduling;
 
@@ -57,6 +58,11 @@ public sealed class AttendanceDaily : BaseEntity, IHasPublicId, ISoftDeletable
     /// <summary>Raw OT minutes after threshold and rounding (BR-05, BR-06), before any approval.</summary>
     public int OtMinutes { get; private set; }
 
+    /// <summary>The approved leave application covering the date, if any (FR-6.6).</summary>
+    public long? LeaveApplicationId { get; private set; }
+
+    public LeaveApplication? LeaveApplication { get; private set; }
+
     public bool IsRegularized { get; private set; }
 
     public bool HasAnomaly { get; private set; }
@@ -74,10 +80,12 @@ public sealed class AttendanceDaily : BaseEntity, IHasPublicId, ISoftDeletable
 
     /// <param name="processedAtUtc">The server's clock, UTC.</param>
     /// <exception cref="ArgumentException">The time isn't UTC, or <paramref name="processedBy"/> is blank or too long.</exception>
-    public static AttendanceDaily Create(long employeeId, long? shiftId, AttendanceResult result, DateTime processedAtUtc, string processedBy)
+    /// <param name="leaveApplicationId">The approved leave application covering the date, if any.</param>
+    public static AttendanceDaily Create(
+        long employeeId, long? shiftId, AttendanceResult result, DateTime processedAtUtc, string processedBy, long? leaveApplicationId = null)
     {
         var daily = new AttendanceDaily { EmployeeId = employeeId, AttendanceDate = result.AttendanceDate };
-        daily.Write(shiftId, result, processedAtUtc, processedBy);
+        daily.Write(shiftId, leaveApplicationId, result, processedAtUtc, processedBy);
         return daily;
     }
 
@@ -86,19 +94,20 @@ public sealed class AttendanceDaily : BaseEntity, IHasPublicId, ISoftDeletable
     /// nothing, when the row is live and already holds exactly these values.
     /// </summary>
     /// <exception cref="ArgumentException">The result is for another date, the time isn't UTC, or <paramref name="processedBy"/> is invalid.</exception>
-    public bool Apply(long? shiftId, AttendanceResult result, DateTime processedAtUtc, string processedBy)
+    public bool Apply(
+        long? shiftId, AttendanceResult result, DateTime processedAtUtc, string processedBy, long? leaveApplicationId = null)
     {
         if (result.AttendanceDate != AttendanceDate)
         {
             throw new ArgumentException($"The result is for {result.AttendanceDate:yyyy-MM-dd}, not {AttendanceDate:yyyy-MM-dd}.", nameof(result));
         }
 
-        if (!IsDeleted && Matches(shiftId, result))
+        if (!IsDeleted && Matches(shiftId, leaveApplicationId, result))
         {
             return false;
         }
 
-        Write(shiftId, result, processedAtUtc, processedBy);
+        Write(shiftId, leaveApplicationId, result, processedAtUtc, processedBy);
         IsDeleted = false;
         return true;
     }
@@ -115,8 +124,9 @@ public sealed class AttendanceDaily : BaseEntity, IHasPublicId, ISoftDeletable
         return true;
     }
 
-    private bool Matches(long? shiftId, AttendanceResult result) =>
+    private bool Matches(long? shiftId, long? leaveApplicationId, AttendanceResult result) =>
         ShiftId == shiftId
+        && LeaveApplicationId == leaveApplicationId
         && DayType == result.DayType
         && Status == result.Status
         && FirstInLocal == result.FirstInLocal
@@ -129,7 +139,7 @@ public sealed class AttendanceDaily : BaseEntity, IHasPublicId, ISoftDeletable
         && HasAnomaly == result.HasAnomaly
         && AnomalyNote == result.AnomalyNote;
 
-    private void Write(long? shiftId, AttendanceResult result, DateTime processedAtUtc, string processedBy)
+    private void Write(long? shiftId, long? leaveApplicationId, AttendanceResult result, DateTime processedAtUtc, string processedBy)
     {
         if (processedAtUtc.Kind != DateTimeKind.Utc)
         {
@@ -143,6 +153,7 @@ public sealed class AttendanceDaily : BaseEntity, IHasPublicId, ISoftDeletable
         }
 
         ShiftId = shiftId;
+        LeaveApplicationId = leaveApplicationId;
         DayType = result.DayType;
         Status = result.Status;
         FirstInLocal = result.FirstInLocal;

@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server"
 
-import { issuesByField, matchBackendRoute, toQueryString } from "@/lib/bff/backend-routes"
+import { issuesByField, matchBackendRoute, toQueryString, type BackendRoute } from "@/lib/bff/backend-routes"
 import { CookieNames } from "@/lib/bff/cookies"
 import { isSameOriginRequest } from "@/lib/bff/csrf"
 import { BffErrors, validationProblem } from "@/lib/bff/problem"
@@ -31,7 +31,11 @@ async function handle(request: NextRequest, context: Context): Promise<Response>
   }
 
   let body: unknown
-  if (route.body) {
+  if (route.multipart) {
+    const parsed = await parseMultipart(request, route.multipart)
+    if (parsed instanceof Response) return parsed
+    body = parsed
+  } else if (route.body) {
     let json: unknown
     try {
       json = await request.json()
@@ -48,6 +52,60 @@ async function handle(request: NextRequest, context: Context): Promise<Response>
     path: `/api/${path.map(encodeURIComponent).join("/")}${query}`,
     body,
   })
+}
+
+/** Room for the text fields and the multipart framing beyond the file itself. */
+const MULTIPART_OVERHEAD_BYTES = 64 * 1024
+
+/**
+ * Checks a multipart upload (§2.6 file uploads) and rebuilds it from the parsed values: the text fields
+ * through the route's schema, and at most one file, whitelisted by extension and MIME type and capped in
+ * size. The API checks the file's magic bytes and stores it under a generated name.
+ */
+async function parseMultipart(
+  request: NextRequest,
+  spec: NonNullable<BackendRoute["multipart"]>,
+): Promise<FormData | Response> {
+  if (!request.headers.get("content-type")?.toLowerCase().startsWith("multipart/form-data")) return BffErrors.invalidForm()
+  const length = Number(request.headers.get("content-length") ?? "0")
+  if (length > spec.file.maxBytes + MULTIPART_OVERHEAD_BYTES) return BffErrors.tooLarge()
+
+  let form: FormData
+  try {
+    form = await request.formData()
+  } catch {
+    return BffErrors.invalidForm()
+  }
+
+  const fields: Record<string, string> = {}
+  let file: File | null = null
+  for (const [key, value] of form.entries()) {
+    if (typeof value === "string") fields[key] = value
+    else if (key === spec.file.name && !file) file = value
+    else return validationProblem({ [key]: ["Only one file can be attached."] })
+  }
+
+  const parsed = spec.fields.safeParse(fields)
+  if (!parsed.success) return validationProblem(issuesByField(parsed.error))
+
+  const out = new FormData()
+  for (const [key, value] of Object.entries(parsed.data)) {
+    if (value !== undefined && value !== null) out.set(key, String(value))
+  }
+
+  if (file && file.size > 0) {
+    const dot = file.name.lastIndexOf(".")
+    const extension = dot === -1 ? "" : file.name.slice(dot).toLowerCase()
+    const types = spec.file.types[extension]
+    if (!types || !types.includes(file.type.toLowerCase())) {
+      return validationProblem({ [spec.file.name]: ["Attach a PDF, PNG or JPEG file."] })
+    }
+    if (file.size > spec.file.maxBytes) return validationProblem({ [spec.file.name]: ["Attach a file of at most 5 MB."] })
+    // Only the extension of the browser's file name goes on; the API stores the file under a generated name.
+    out.set(spec.file.name, file, `attachment${extension}`)
+  }
+
+  return out
 }
 
 export const GET = handle

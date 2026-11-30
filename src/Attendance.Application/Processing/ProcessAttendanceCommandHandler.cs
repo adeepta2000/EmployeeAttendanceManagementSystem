@@ -19,8 +19,10 @@ namespace Attendance.Application.Processing;
 /// <para>Each batch saves in one transaction. A unique-key clash with a concurrent run (two runs inserting
 /// the same employee-date) reloads the batch and tries again: the other run's rows are then updated or left
 /// alone, so both converge on the same values.</para>
-/// <para>Not yet: approved leave (Phase 4, so no day is OnLeave), OvertimeRecords and the monthly OT cap
-/// (Phase 5), and skipping dates in a locked period (Phase 6, FR-10.1).</para>
+/// <para>Approved leave (FR-6.6) comes from the leave days of finally approved applications: the calculator
+/// makes a full day OnLeave and applies BR-11 to a half day, and the row links the application.</para>
+/// <para>Not yet: OvertimeRecords and the monthly OT cap (Phase 5), and skipping dates in a locked period
+/// (Phase 6, FR-10.1).</para>
 /// </remarks>
 internal sealed class ProcessAttendanceCommandHandler(
     IAttendanceProcessingRepository repository,
@@ -157,6 +159,8 @@ internal sealed class ProcessAttendanceCommandHandler(
         var regularizations = (await repository.LoadApprovedRegularizationsAsync(ids, from, to, cancellationToken))
             .GroupBy(r => (r.EmployeeId, r.AttendanceDate))
             .ToDictionary(g => g.Key, g => g.OrderByDescending(r => r.ApprovedAtUtc).ThenByDescending(r => r.Id).First());
+        var leaveDays = (await repository.LoadApprovedLeaveDaysAsync(ids, from, to, cancellationToken))
+            .ToDictionary(d => (d.EmployeeId, d.Date));
         var existing = (await repository.LoadDailyAsync(ids, from, to, cancellationToken))
             .ToDictionary(d => (d.EmployeeId, d.AttendanceDate));
 
@@ -182,6 +186,7 @@ internal sealed class ProcessAttendanceCommandHandler(
                 var day = calendar.GetDay(employee.Id, date);
                 var shift = day.Shift?.ToTerms();
                 var regularization = regularizations.GetValueOrDefault(key);
+                var leave = leaveDays.GetValueOrDefault(key);
 
                 var result = AttendanceCalculator.Calculate(new AttendanceInput
                 {
@@ -197,6 +202,7 @@ internal sealed class ProcessAttendanceCommandHandler(
                     Regularization = regularization is null
                         ? null
                         : new RegularizedTimes(regularization.RequestedInLocal, regularization.RequestedOutLocal),
+                    Leave = leave?.Portion,
                     Overtime = overtimeRules.Find(day.DayType, employee.DepartmentId, date),
                     NowLocal = nowLocal,
                 });
@@ -207,10 +213,10 @@ internal sealed class ProcessAttendanceCommandHandler(
 
                 if (row is null)
                 {
-                    repository.Add(AttendanceDaily.Create(employee.Id, day.Shift?.Id, result, nowUtc, processedBy));
+                    repository.Add(AttendanceDaily.Create(employee.Id, day.Shift?.Id, result, nowUtc, processedBy, leave?.LeaveApplicationId));
                     created++;
                 }
-                else if (row.Apply(day.Shift?.Id, result, nowUtc, processedBy))
+                else if (row.Apply(day.Shift?.Id, result, nowUtc, processedBy, leave?.LeaveApplicationId))
                 {
                     updated++;
                 }

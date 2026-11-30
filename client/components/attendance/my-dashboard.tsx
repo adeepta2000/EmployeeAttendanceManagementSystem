@@ -9,6 +9,8 @@ import { CardTitle, PageBody, PageHeader } from "@/components/page-header"
 import { StatusPill } from "@/components/status-pill"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useAttendanceDaily, usePunchStatus, useRegularizations } from "@/lib/api/attendance-queries"
+import { useLeaveBalances } from "@/lib/api/leave-queries"
+import { formatDayCount } from "@/lib/leave-format"
 import type { MyPunchStatus } from "@/lib/api/attendance-types"
 import { formatClock, formatMinutes, formatTimeOfDay } from "@/lib/attendance-format"
 import { statusFromApi } from "@/lib/status"
@@ -38,7 +40,7 @@ export function MyDashboard() {
         <div className="grid gap-2">
           {status.data && <TodayCard status={status.data} />}
           {status.data && <RecentDays employeeId={status.data.employee.publicId} today={status.data.today} />}
-          <LeaveBalances />
+          {status.data && <LeaveBalances employeeId={status.data.employee.publicId} today={status.data.today} />}
         </div>
       </PageBody>
     </div>
@@ -144,16 +146,41 @@ function RecentDays({ employeeId, today }: { employeeId: string; today: string }
   )
 }
 
-/** Leave balance cards (§3.1 screen 5). Balances come with the leave module; until then the card says so, rather than show numbers that don't exist. */
-function LeaveBalances() {
+/** Leave balance cards (§3.1 screen 5): what is available this year per leave type, linking to My Leave. */
+function LeaveBalances({ employeeId, today }: { employeeId: string; today: string }) {
   const t = useTranslations("attendance.dashboard.leave")
+  const year = Number(today.slice(0, 4))
+  const balances = useLeaveBalances({ year, employeeId, pageSize: 50 })
+  // Unpaid types have nothing to count down, so only paid balances are shown.
+  const items = (balances.data?.items ?? []).filter((balance) => balance.leaveType.isPaid)
+
   return (
     <section className="rounded-card bg-surface p-2 shadow-card sm:p-3">
-      <CardTitle>{t("title")}</CardTitle>
-      <div className="mt-1.5 flex items-start gap-1 rounded-md bg-surface-muted px-1.5 py-1.25 text-14 text-ink-muted">
-        <PalmtreeIcon aria-hidden="true" className="mt-0.25 size-2 shrink-0" />
-        <p>{t("notYet")}</p>
+      <div className="flex items-center justify-between gap-1">
+        <CardTitle>{t("title")}</CardTitle>
+        <Link href="/leave/me" className="inline-flex items-center gap-0.5 text-14 font-medium text-brand hover:underline">
+          {t("open")}
+          <ArrowRightIcon aria-hidden="true" className="size-1.75" />
+        </Link>
       </div>
+      {balances.isPending ? (
+        <Skeleton className="mt-1.5 h-8 rounded-md" />
+      ) : items.length === 0 ? (
+        <div className="mt-1.5 flex items-start gap-1 rounded-md bg-surface-muted px-1.5 py-1.25 text-14 text-ink-muted">
+          <PalmtreeIcon aria-hidden="true" className="mt-0.25 size-2 shrink-0" />
+          <p>{t("none", { year })}</p>
+        </div>
+      ) : (
+        <ul className="mt-1.5 grid grid-cols-2 gap-1 sm:grid-cols-3">
+          {items.map((balance) => (
+            <li key={balance.publicId} className="rounded-md bg-surface-muted px-1.25 py-1">
+              <p className="truncate text-12 text-ink-muted">{balance.leaveType.name}</p>
+              <p className="font-heading text-24 font-semibold tabular">{formatDayCount(balance.availableDays)}</p>
+              <p className="text-12 text-ink-muted">{t("available")}</p>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   )
 }

@@ -38,8 +38,11 @@ export class ApiError extends Error {
 
 type RequestOptions = {
   method?: "GET" | "POST" | "PUT" | "DELETE"
+  /** JSON-serialized, or a FormData sent as multipart/form-data. */
   body?: unknown
   signal?: AbortSignal
+  /** Lets the request finish after the page is closed (a decision flushed on leaving, §4.4's undo window). */
+  keepalive?: boolean
 }
 
 let redirectingToLogin = false
@@ -47,7 +50,9 @@ let redirectingToLogin = false
 export async function request<T>(url: string, options: RequestOptions = {}): Promise<T> {
   const method = options.method ?? "GET"
   const headers: Record<string, string> = { Accept: "application/json" }
-  if (options.body !== undefined) headers["Content-Type"] = "application/json"
+  // A FormData goes as multipart/form-data; the browser writes that Content-Type with its boundary.
+  const multipart = options.body instanceof FormData
+  if (options.body !== undefined && !multipart) headers["Content-Type"] = "application/json"
   if (method !== "GET") {
     const csrf = readClientCookie(CookieNames.csrf)
     if (csrf) headers["X-CSRF-Token"] = csrf
@@ -58,8 +63,9 @@ export async function request<T>(url: string, options: RequestOptions = {}): Pro
     response = await fetch(url, {
       method,
       headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body: options.body === undefined ? undefined : multipart ? (options.body as FormData) : JSON.stringify(options.body),
       signal: options.signal,
+      keepalive: options.keepalive,
       credentials: "same-origin",
       cache: "no-store",
     })
@@ -124,7 +130,10 @@ function withQuery(path: string, query?: Record<string, string | number | boolea
 export const backend = {
   get: <T>(path: string, query?: Record<string, string | number | boolean | undefined | null>, signal?: AbortSignal) =>
     request<T>(withQuery(`/api/backend/${path}`, query), { signal }),
-  post: <T>(path: string, body?: unknown) => request<T>(`/api/backend/${path}`, { method: "POST", body }),
+  post: <T>(path: string, body?: unknown, options: { keepalive?: boolean } = {}) =>
+    request<T>(`/api/backend/${path}`, { method: "POST", body, keepalive: options.keepalive }),
+  /** A multipart/form-data POST, e.g. a leave application with its attachment. */
+  postForm: <T>(path: string, form: FormData) => request<T>(`/api/backend/${path}`, { method: "POST", body: form }),
   put: <T>(path: string, body: unknown) => request<T>(`/api/backend/${path}`, { method: "PUT", body }),
   delete: <T = void>(path: string) => request<T>(`/api/backend/${path}`, { method: "DELETE" }),
 }

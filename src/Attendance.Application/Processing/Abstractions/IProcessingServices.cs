@@ -1,5 +1,6 @@
 using Attendance.Application.Common.Security;
 using Attendance.Domain.Capture;
+using Attendance.Domain.Leave;
 using Attendance.Domain.Overtime;
 using Attendance.Domain.Processing;
 using Attendance.Domain.Scheduling;
@@ -24,6 +25,13 @@ public interface IAttendanceProcessingRepository
 
     /// <summary>The approved regularizations of these employees for dates in the range. Tracked, so processing can mark them applied.</summary>
     Task<IReadOnlyList<AttendanceRegularization>> LoadApprovedRegularizationsAsync(
+        IReadOnlyCollection<long> employeeIds, DateOnly from, DateOnly to, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The days of finally approved leave of these employees in the range (FR-6.6): at most one per employee and
+    /// date, since a live leave day is unique. Not tracked.
+    /// </summary>
+    Task<IReadOnlyList<ProcessingLeaveDay>> LoadApprovedLeaveDaysAsync(
         IReadOnlyCollection<long> employeeIds, DateOnly from, DateOnly to, CancellationToken cancellationToken);
 
     /// <summary>The processed rows of these employees in the range, removed ones included. Tracked.</summary>
@@ -84,6 +92,9 @@ public interface IProcessingRunRepository
 
     void Add(ProcessingRun run);
 }
+
+/// <summary>A day of approved leave as processing loads it.</summary>
+public sealed record ProcessingLeaveDay(long EmployeeId, DateOnly Date, LeaveDayPortion Portion, long LeaveApplicationId);
 
 /// <summary>A raw punch as processing loads it.</summary>
 public sealed record ProcessingPunch(long EmployeeId, DateTime TimeLocal, PunchType Type);

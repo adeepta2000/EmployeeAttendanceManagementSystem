@@ -4,6 +4,7 @@ using Attendance.Application.Common.Messaging;
 using Attendance.Application.Common.Security;
 using Attendance.Application.Identity;
 using Attendance.Application.Identity.ForgotPassword;
+using Attendance.Application.Leave.Applications;
 using Attendance.Application.Organization.Departments;
 using Attendance.Application.Organization.Employees;
 using Attendance.Application.Processing;
@@ -36,6 +37,9 @@ public static class DependencyInjection
         services.AddScoped<EmployeeAssignmentResolver>();
         services.AddScoped<HolidayLocationResolver>();
         services.AddScoped<ProcessingTargetResolver>();
+        services.AddScoped<LeaveApplicationPlanner>();
+        services.AddScoped<LeaveDecisionService>();
+        services.AddScoped<LeaveApplicationBalances>();
         services.AddSingleton<IOvertimeRuleProvider, ConfiguredOvertimeRuleProvider>();
 
         services.AddScoped<IDomainEventDispatcher, DomainEventDispatcher>();

@@ -1,5 +1,6 @@
 using Attendance.Domain.Capture;
 using Attendance.Domain.Identity;
+using Attendance.Domain.Leave;
 using Attendance.Domain.Organization;
 using Attendance.Domain.Processing;
 using Attendance.Domain.Scheduling;
@@ -55,6 +56,17 @@ public class AttendanceDbContext(DbContextOptions<AttendanceDbContext> options) 
     public DbSet<AttendanceDaily> AttendanceDaily => Set<AttendanceDaily>();
 
     public DbSet<ProcessingRun> ProcessingRuns => Set<ProcessingRun>();
+
+    // Leave
+    public DbSet<LeaveType> LeaveTypes => Set<LeaveType>();
+
+    public DbSet<LeaveBalance> LeaveBalances => Set<LeaveBalance>();
+
+    public DbSet<LeaveApplication> LeaveApplications => Set<LeaveApplication>();
+
+    public DbSet<LeaveApplicationDay> LeaveApplicationDays => Set<LeaveApplicationDay>();
+
+    public DbSet<LeaveApproval> LeaveApprovals => Set<LeaveApproval>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

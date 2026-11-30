@@ -7,7 +7,7 @@ export type UpstreamRequest = {
   path: string
   client: ClientInfo
   accessToken?: string
-  /** Serialized to JSON. */
+  /** Serialized to JSON; a FormData is sent as multipart/form-data. */
   body?: unknown
   correlationId?: string
   signal?: AbortSignal
@@ -32,14 +32,16 @@ export async function callUpstream(request: UpstreamRequest): Promise<Response> 
   if (request.client.userAgent) headers.set("User-Agent", request.client.userAgent)
   if (request.accessToken) headers.set("Authorization", `Bearer ${request.accessToken}`)
   if (request.correlationId) headers.set("X-Correlation-ID", request.correlationId)
-  if (request.body !== undefined) headers.set("Content-Type", "application/json")
+  // A FormData goes as multipart/form-data; fetch writes that Content-Type with its boundary itself.
+  const multipart = request.body instanceof FormData
+  if (request.body !== undefined && !multipart) headers.set("Content-Type", "application/json")
 
   const timeout = AbortSignal.timeout(bffConfig.upstreamTimeoutMs)
   try {
     return await fetch(`${bffConfig.apiBaseUrl}${request.path}`, {
       method: request.method,
       headers,
-      body: request.body === undefined ? undefined : JSON.stringify(request.body),
+      body: request.body === undefined ? undefined : multipart ? (request.body as FormData) : JSON.stringify(request.body),
       cache: "no-store",
       redirect: "manual",
       signal: request.signal ? AbortSignal.any([request.signal, timeout]) : timeout,

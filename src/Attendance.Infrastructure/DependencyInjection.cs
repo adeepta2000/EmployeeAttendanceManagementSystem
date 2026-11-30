@@ -2,10 +2,12 @@ using Attendance.Application.Capture.Abstractions;
 using Attendance.Application.Common.Files;
 using Attendance.Application.Common.Interfaces;
 using Attendance.Application.Identity.Abstractions;
+using Attendance.Application.Leave.Abstractions;
 using Attendance.Application.Organization.Abstractions;
 using Attendance.Application.Processing;
 using Attendance.Application.Processing.Abstractions;
 using Attendance.Application.Scheduling.Abstractions;
+using Attendance.Domain.Leave;
 using Attendance.Domain.Organization;
 using Attendance.Domain.Scheduling;
 using Attendance.Infrastructure.Background;
@@ -13,6 +15,7 @@ using Attendance.Infrastructure.Email;
 using Attendance.Infrastructure.Files;
 using Attendance.Infrastructure.Identity;
 using Attendance.Infrastructure.Jobs;
+using Attendance.Infrastructure.Periods;
 using Attendance.Infrastructure.Persistence;
 using Attendance.Infrastructure.Persistence.Interceptors;
 using Attendance.Infrastructure.Persistence.Repositories;
@@ -92,6 +95,16 @@ public static class DependencyInjection
         services.AddScoped<IAttendanceProcessingRepository, AttendanceProcessingRepository>();
         services.AddScoped<IProcessingRunRepository, ProcessingRunRepository>();
         services.AddScoped<IAttendanceDailyRepository, AttendanceDailyRepository>();
+        services.AddScoped<IAttendancePeriodLocks, NoAttendancePeriodLocks>();
+
+        services.AddScoped<IMasterDataRepository<LeaveType>, MasterDataRepository<LeaveType>>();
+        services.AddScoped<ILeaveBalanceRepository, LeaveBalanceRepository>();
+        services.AddScoped<ILeaveApplicationRepository, LeaveApplicationRepository>();
+        services.AddOptions<StorageOptions>()
+            .Bind(configuration.GetSection(StorageOptions.SectionName))
+            .Validate(o => o.IsValid, StorageOptions.ValidationMessage)
+            .ValidateOnStart();
+        services.AddSingleton<IFileStore, LocalFileStore>();
         services.AddOptions<OvertimeOptions>()
             .Bind(configuration.GetSection(OvertimeOptions.SectionName))
             .Validate(o => o.IsValid, OvertimeOptions.ValidationMessage)

@@ -47,15 +47,16 @@ export const navigation: NavGroup[] = [
         id: "approvals",
         href: "/approvals",
         rule: { any: [P.Leave.Approve, P.Overtime.Approve, P.Regularization.Approve] },
-        available: false,
+        available: true,
       },
     ],
   },
   {
     id: "leave",
     items: [
-      { id: "myLeave", href: "/leave/me", rule: { all: [P.Leave.Apply] }, available: false },
-      { id: "leaveLedger", href: "/leave/ledger", rule: { all: [P.Scope.Company, P.Leave.Approve] }, available: false },
+      { id: "myLeave", href: "/leave/me", matches: ["/leave/apply"], rule: { all: [P.Leave.Apply] }, available: true },
+      // HR's view of everyone's balances; HR managers (leave.configure) also set them there.
+      { id: "leaveLedger", href: "/leave/ledger", rule: { all: [P.Scope.Company, P.Leave.Approve] }, available: true },
     ],
   },
   {
@@ -90,7 +91,7 @@ export const navigation: NavGroup[] = [
       { id: "shifts", href: "/setup/shifts", rule: { all: [P.Shift.Write] }, available: true },
       { id: "weeklyOffs", href: "/setup/weekly-offs", rule: { all: [P.Shift.Write] }, available: true },
       { id: "rosters", href: "/setup/rosters", rule: { all: [P.Roster.Write] }, available: true },
-      { id: "leaveTypes", href: "/setup/leave-types", rule: { all: [P.Leave.Configure] }, available: false },
+      { id: "leaveTypes", href: "/setup/leave-types", rule: { all: [P.Leave.Configure] }, available: true },
       { id: "holidays", href: "/setup/holidays", rule: { all: [P.Holiday.Write] }, available: true },
     ],
   },
