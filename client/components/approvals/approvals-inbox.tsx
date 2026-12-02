@@ -11,6 +11,8 @@ import { DecisionDialog } from "@/components/attendance/regularization-dialogs"
 import { FormAlert } from "@/components/forms/form-alert"
 import { Avatar, DayCount } from "@/components/leave/leave-bits"
 import { RejectLeaveDialog } from "@/components/leave/leave-dialogs"
+import { CapFlags, OvertimeSum } from "@/components/overtime/overtime-bits"
+import { RejectOvertimeDialog } from "@/components/overtime/overtime-dialogs"
 import { PageBody, PageHeader } from "@/components/page-header"
 import { useSession } from "@/components/shell/session-context"
 import { Button } from "@/components/ui/button"
@@ -26,16 +28,20 @@ import { backend } from "@/lib/api/client"
 import { useErrorText } from "@/lib/api/errors"
 import { approveLeave, leaveKeys, useLeaveApplications } from "@/lib/api/leave-queries"
 import type { LeaveApplication } from "@/lib/api/leave-types"
+import { approveOvertime, overtimeKeys, useOvertimeRecords } from "@/lib/api/overtime-queries"
+import type { OvertimeRecord } from "@/lib/api/overtime-types"
 import { formatClockOn } from "@/lib/attendance-format"
 import { formatDayCount, formatLeaveRange } from "@/lib/leave-format"
 import { Permissions } from "@/lib/permissions"
 import { LEAVE_COMMENT_MAX, LEAVE_MAX_PAGE_SIZE } from "@/lib/schemas/leave"
+import { OVERTIME_MAX_PAGE_SIZE } from "@/lib/schemas/overtime"
 import { useMediaQuery } from "@/lib/use-media-query"
 import { useUrlState } from "@/lib/use-url-state"
 import { cn } from "@/lib/utils"
 import { useQueryClient } from "@tanstack/react-query"
 
 import { LeaveApprovalDetail } from "./leave-approval-detail"
+import { OvertimeApprovalDetail } from "./overtime-approval-detail"
 import { RegularizationApprovalDetail } from "./regularization-approval-detail"
 import { useDeferredDecisions, type DeferredDecision } from "./use-deferred-decisions"
 
@@ -53,10 +59,8 @@ const paramsSchema = z.object({
 /** One row of the inbox, whichever kind of request it is. */
 type Item =
   | { kind: "leave"; id: string; name: string; leave: LeaveApplication }
+  | { kind: "overtime"; id: string; name: string; overtime: OvertimeRecord }
   | { kind: "regularization"; id: string; name: string; regularization: Regularization }
-
-/** The overtime tab's rows until Phase 5: one constant, so the memos below stay stable. */
-const NO_ITEMS: Item[] = []
 
 /**
  * Screen 14, the Approvals Inbox (§4.4), with screen 15's detail beside it: the most-used manager screen,
@@ -82,10 +86,14 @@ export function ApprovalsInbox() {
   )
   const tab: Tab = params.tab && tabs.includes(params.tab) ? params.tab : (tabs[0] ?? "leave")
 
-  // Both queues load whichever tab is open, so every tab's count is live.
+  // Every queue loads whichever tab is open, so every tab's count is live.
   const leave = useLeaveApplications(
     { awaitingMe: true, pageSize: LEAVE_MAX_PAGE_SIZE },
     { enabled: tabs.includes("leave"), refetchInterval: REFRESH_MS },
+  )
+  const overtime = useOvertimeRecords(
+    { awaitingMe: true, pageSize: OVERTIME_MAX_PAGE_SIZE },
+    { enabled: tabs.includes("overtime"), refetchInterval: REFRESH_MS },
   )
   const regularizations = useRegularizations({ status: "Pending", pageSize: 200 }, tabs.includes("regularization"))
 
@@ -93,6 +101,7 @@ export function ApprovalsInbox() {
     () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: leaveKeys.all }),
+        queryClient.invalidateQueries({ queryKey: overtimeKeys.all }),
         queryClient.invalidateQueries({ queryKey: attendanceKeys.all }),
       ]),
     [queryClient],
@@ -102,6 +111,11 @@ export function ApprovalsInbox() {
   const leaveItems = useMemo<Item[]>(
     () => (leave.data?.items ?? []).map((application) => ({ kind: "leave", id: application.publicId, name: application.employee.fullName, leave: application })),
     [leave.data],
+  )
+  // The API's inbox already leaves out the caller's own OT (BR-09).
+  const overtimeItems = useMemo<Item[]>(
+    () => (overtime.data?.items ?? []).map((record) => ({ kind: "overtime", id: record.publicId, name: record.employee.fullName, overtime: record })),
+    [overtime.data],
   )
   // Nobody decides their own request (BR-09), so the inbox never offers one.
   const regularizationItems = useMemo<Item[]>(
@@ -114,13 +128,13 @@ export function ApprovalsInbox() {
 
   const counts: Record<Tab, number | null> = {
     leave: leave.data ? leaveItems.filter((item) => !hidden.has(item.id)).length : null,
-    overtime: null,
+    overtime: overtime.data ? overtimeItems.filter((item) => !hidden.has(item.id)).length : null,
     regularization: regularizations.data ? regularizationItems.filter((item) => !hidden.has(item.id)).length : null,
   }
 
-  const items = tab === "leave" ? leaveItems : tab === "regularization" ? regularizationItems : NO_ITEMS
+  const items = tab === "leave" ? leaveItems : tab === "overtime" ? overtimeItems : regularizationItems
   const visible = useMemo(() => items.filter((item) => !hidden.has(item.id)), [items, hidden])
-  const query = tab === "leave" ? leave : regularizations
+  const query = tab === "leave" ? leave : tab === "overtime" ? overtime : regularizations
   // The open row is React state, mirrored into the URL: a decision hides a row and moves the cursor in the
   // same render, where the URL (useSearchParams) would catch up a render later and lose the move.
   const [selectedId, setSelectedId] = useState(params.selected)
@@ -166,7 +180,9 @@ export function ApprovalsInbox() {
     send: (keepalive) =>
       item.kind === "leave"
         ? approveLeave(item.id, note, { keepalive })
-        : backend.post(`regularizations/${item.id}/approve`, { comment: note }, { keepalive }),
+        : item.kind === "overtime"
+          ? approveOvertime(item.id, note, { keepalive })
+          : backend.post(`regularizations/${item.id}/approve`, { comment: note }, { keepalive }),
   })
 
   const approve = (targets: Item[], note: string | null) => {
@@ -207,7 +223,7 @@ export function ApprovalsInbox() {
     const target = event.target as HTMLElement | null
     if (target?.closest("input, textarea, select, [contenteditable=true], [role=combobox], [role=listbox], [role=menu]")) return
     if (rejecting || bulkOpen) return
-    if (tab === "overtime" || visible.length === 0) return
+    if (visible.length === 0) return
 
     const index = visible.findIndex((item) => item.id === current?.id)
     const key = event.key.toLowerCase()
@@ -246,6 +262,8 @@ export function ApprovalsInbox() {
   const detail = current ? (
     current.kind === "leave" ? (
       <LeaveApprovalDetail application={current.leave} headingId={detailHeadingId} />
+    ) : current.kind === "overtime" ? (
+      <OvertimeApprovalDetail record={current.overtime} headingId={detailHeadingId} />
     ) : (
       <RegularizationApprovalDetail request={current.regularization} headingId={detailHeadingId} />
     )
@@ -281,19 +299,15 @@ export function ApprovalsInbox() {
               )}
             >
               {t(`tabs.${id}`)}
-              {id === "overtime" ? (
-                <span className="text-12 opacity-70">{t("soon")}</span>
-              ) : (
-                <span
-                  aria-label={counts[id] === null ? undefined : t("countLabel", { count: counts[id] })}
-                  className={cn(
-                    "min-w-2.5 rounded-pill px-0.5 text-center text-12 font-semibold tabular",
-                    tab === id ? "bg-brand text-on-band" : "bg-band-hover text-on-band",
-                  )}
-                >
-                  {counts[id] ?? "·"}
-                </span>
-              )}
+              <span
+                aria-label={counts[id] === null ? undefined : t("countLabel", { count: counts[id] })}
+                className={cn(
+                  "min-w-2.5 rounded-pill px-0.5 text-center text-12 font-semibold tabular",
+                  tab === id ? "bg-brand text-on-band" : "bg-band-hover text-on-band",
+                )}
+              >
+                {counts[id] ?? "·"}
+              </span>
             </button>
           ))}
         </div>
@@ -306,7 +320,7 @@ export function ApprovalsInbox() {
             aria-label={t(`listLabel.${tab}`)}
             className="flex min-h-0 w-full shrink-0 flex-col border-rule-soft md:w-[280px] md:border-r"
           >
-            {tab !== "overtime" && visible.length > 0 && (
+            {visible.length > 0 && (
               <div className="flex h-6 shrink-0 items-center gap-1 border-b border-rule-soft px-1.5">
                 <Checkbox
                   checked={allChecked ? true : checkedItems.length > 0 ? "indeterminate" : false}
@@ -328,9 +342,7 @@ export function ApprovalsInbox() {
             )}
 
             <div className="relative min-h-0 flex-1 overflow-y-auto">
-              {tab === "overtime" ? (
-                <EmptyState title={t("overtime.title")} body={t("overtime.body")} />
-              ) : query.isError && !query.data ? (
+              {query.isError && !query.data ? (
                 <div className="p-1.5">
                   <FormAlert>
                     <p>{errorText(query.error)}</p>
@@ -355,10 +367,18 @@ export function ApprovalsInbox() {
                   body={t(`empty.${tab}`)}
                   action={
                     <Button variant="outline" size="sm" asChild>
-                      <Link href={tab === "leave" ? "/leave/ledger" : "/attendance/regularizations?status=all"}>{t("empty.recent")}</Link>
+                      <Link
+                        href={tab === "leave" ? "/leave/ledger" : tab === "overtime" ? "/overtime/review?view=all" : "/attendance/regularizations?status=all"}
+                      >
+                        {t("empty.recent")}
+                      </Link>
                     </Button>
                   }
-                  showAction={tab === "regularization" || can(Permissions.Scope.Company)}
+                  showAction={
+                    tab === "regularization" ||
+                    (tab === "leave" && can(Permissions.Scope.Company)) ||
+                    (tab === "overtime" && can(Permissions.Overtime.Override))
+                  }
                 />
               ) : (
                 <ul>
@@ -393,7 +413,6 @@ export function ApprovalsInbox() {
                 <div className="border-t border-rule-soft px-3 py-1.5">{actions}</div>
               </>
             ) : (
-              tab !== "overtime" &&
               !query.isPending && (
                 <div className="flex flex-1 items-center justify-center p-3 text-14 text-ink-muted">
                   {visible.length === 0 ? t("detailEmpty") : t("detailPick")}
@@ -436,6 +455,15 @@ export function ApprovalsInbox() {
       {rejecting?.kind === "leave" && (
         <RejectLeaveDialog
           application={rejecting.leave}
+          onClose={() => setRejecting(null)}
+          onRejected={() => {
+            if (current?.id === rejecting.id) select(nextAfter(new Set([rejecting.id])))
+          }}
+        />
+      )}
+      {rejecting?.kind === "overtime" && (
+        <RejectOvertimeDialog
+          record={rejecting.overtime}
           onClose={() => setRejecting(null)}
           onRejected={() => {
             if (current?.id === rejecting.id) select(nextAfter(new Set([rejecting.id])))
@@ -522,7 +550,13 @@ function InboxRow({
                   </span>
                 )}
               </span>
-              {item.kind === "leave" ? <LeaveRowFacts application={item.leave} /> : <RegularizationRowFacts request={item.regularization} />}
+              {item.kind === "leave" ? (
+                <LeaveRowFacts application={item.leave} />
+              ) : item.kind === "overtime" ? (
+                <OvertimeRowFacts record={item.overtime} />
+              ) : (
+                <RegularizationRowFacts request={item.regularization} />
+              )}
             </span>
           </button>
         </div>
@@ -551,6 +585,23 @@ function LeaveRowFacts({ application }: { application: LeaveApplication }) {
         {application.awaitingLevel === "Hr" && (
           <span className="rounded-sm bg-surface-muted px-0.5 font-semibold whitespace-nowrap text-ink">{t("hrLevel")}</span>
         )}
+      </span>
+    </>
+  )
+}
+
+/** The date and day type, the sum (counted × rate = equivalent) and any cap it is above. */
+function OvertimeRowFacts({ record }: { record: OvertimeRecord }) {
+  const t = useTranslations("approvals.row")
+  return (
+    <>
+      <span className="truncate text-13 text-ink">
+        {format(parseISO(record.attendanceDate), "EEE d MMM")}
+        {record.dayType !== "Working" && <span className="text-ink-muted"> · {t(`dayType.${record.dayType}`)}</span>}
+      </span>
+      <span className="flex flex-wrap items-center gap-x-0.5 gap-y-0.25 text-12 text-ink-muted">
+        <OvertimeSum record={record} />
+        <CapFlags record={record} />
       </span>
     </>
   )
@@ -641,6 +692,11 @@ function BulkApproveDialog({ items, onClose, onConfirm }: { items: Item[]; onClo
                     <DayCount days={item.leave.totalDays} />
                     {item.leave.balances?.at(-1)?.availableAfter != null &&
                       ` · ${t("leaves", { days: formatDayCount(item.leave.balances.at(-1)!.availableAfter!) })}`}
+                  </>
+                ) : item.kind === "overtime" ? (
+                  <>
+                    {format(parseISO(item.overtime.attendanceDate), "EEE d MMM")} · <OvertimeSum record={item.overtime} />
+                    {(item.overtime.exceedsDailyCap || item.overtime.exceedsMonthlyCap) && ` · ${t("overCap")}`}
                   </>
                 ) : (
                   format(parseISO(item.regularization.attendanceDate), "EEE d MMM")

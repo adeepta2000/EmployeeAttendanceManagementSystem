@@ -55,8 +55,24 @@ public interface IAttendanceProcessingRepository
     /// <summary>The live processed rows of these employees (null: everyone) from <paramref name="from"/> to <paramref name="to"/>.</summary>
     Task<int> CountDailyAsync(IReadOnlyCollection<long>? employeeIds, DateOnly from, DateOnly to, CancellationToken cancellationToken);
 
+    /// <summary>The OT authorizations in force for these employees on dates in the range (FR-5.5). Not tracked.</summary>
+    Task<IReadOnlyList<ProcessingOvertimeAuthorization>> LoadOvertimeAuthorizationsAsync(
+        IReadOnlyCollection<long> employeeIds, DateOnly from, DateOnly to, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The OT records of these employees in the range, removed ones included. Tracked. Processing asks for whole
+    /// months, so it can apply the monthly cap across them.
+    /// </summary>
+    Task<IReadOnlyList<OvertimeRecord>> LoadOvertimeRecordsAsync(
+        IReadOnlyCollection<long> employeeIds, DateOnly from, DateOnly to, CancellationToken cancellationToken);
+
     void Add(AttendanceDaily daily);
+
+    void Add(OvertimeRecord record);
 }
+
+/// <summary>An OT authorization in force, as processing loads it: at most one per employee and date.</summary>
+public sealed record ProcessingOvertimeAuthorization(long EmployeeId, DateOnly Date, int AuthorizedMinutes);
 
 /// <summary>An employee to process, with what decides which of their dates are processed.</summary>
 public sealed record ProcessingEmployee(long Id, long DepartmentId, DateOnly JoiningDate, DateOnly? SeparationDate)
@@ -98,13 +114,6 @@ public sealed record ProcessingLeaveDay(long EmployeeId, DateOnly Date, LeaveDay
 
 /// <summary>A raw punch as processing loads it.</summary>
 public sealed record ProcessingPunch(long EmployeeId, DateTime TimeLocal, PunchType Type);
-
-/// <summary>Finds the OT rule for an employee-date (FR-5.1 to FR-5.4).</summary>
-public interface IOvertimeRuleProvider
-{
-    /// <summary>The rule for the day type in force on the date for the department; null when no OT is calculated.</summary>
-    OvertimeTerms? Find(DayType dayType, long departmentId, DateOnly date);
-}
 
 /// <summary>
 /// Runs attendance processing in the background (FR-4.4): a manual run, a nightly run, or a recalculation after

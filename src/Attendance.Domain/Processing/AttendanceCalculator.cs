@@ -78,8 +78,9 @@ public static class AttendanceCalculator
             anomalies.Add("Punched on a day of full-day leave.");
         }
 
-        var otMinutes = OvertimeMinutes(input, schedule, pairing.Pairs, workedMinutes);
+        var punchedOt = OvertimeMinutes(input, schedule, pairing.Pairs, workedMinutes);
         var rule = input.Overtime;
+        var otMinutes = rule?.Count(punchedOt, input.AuthorizedOtMinutes) ?? 0;
 
         var status = Status(input, isClosed, punches.Count > 0, pairing.Pairs.Count > 0, workedMinutes);
         var note = anomalies.Count == 0 ? null : Truncate(string.Join(" ", anomalies), AnomalyNoteMaxLength);
@@ -94,6 +95,7 @@ public static class AttendanceCalculator
             lateIn,
             earlyOut,
             otMinutes,
+            rule?.Round(punchedOt) ?? 0,
             rule?.Multiplier ?? 0m,
             rule?.ToEquivalentMinutes(otMinutes) ?? 0,
             rule?.ExceedsDailyCap(otMinutes) ?? false,
@@ -188,9 +190,10 @@ public static class AttendanceCalculator
     }
 
     /// <summary>
-    /// OT from punches only, never from declared hours (BR-05). On a working day it is the paired time after
-    /// the shift's end plus the rule's minimum. On a weekly off or holiday all worked minutes are OT (BR-06),
-    /// provided there are at least the minimum. Then rounded by the rule; never truncated at the cap (BR-07).
+    /// OT from punches only, never from declared hours (BR-05), before rounding. On a working day it is the
+    /// paired time after the shift's end plus the rule's minimum. On a weekly off or holiday all worked minutes
+    /// are OT (BR-06), provided there are at least the minimum. The rule then limits it to what was authorized
+    /// (pre-approved mode) and rounds it (<see cref="OvertimeTerms.Count"/>); it is never truncated at a cap (BR-07).
     /// </summary>
     private static int OvertimeMinutes(
         AttendanceInput input, ShiftSchedule? schedule, IReadOnlyList<(DateTime In, DateTime Out)> pairs, int workedMinutes)
@@ -202,7 +205,7 @@ public static class AttendanceCalculator
 
         if (input.DayType is DayType.WeeklyOff or DayType.Holiday)
         {
-            return workedMinutes >= rule.MinimumMinutes ? rule.Round(workedMinutes) : 0;
+            return workedMinutes >= rule.MinimumMinutes ? workedMinutes : 0;
         }
 
         if (schedule is null || input.Leave == LeaveDayPortion.Full)
@@ -211,8 +214,7 @@ public static class AttendanceCalculator
         }
 
         var otStart = schedule.End.AddMinutes(rule.MinimumMinutes);
-        var raw = pairs.Sum(p => p.Out > otStart ? Minutes(p.Out - (p.In > otStart ? p.In : otStart)) : 0);
-        return rule.Round(raw);
+        return pairs.Sum(p => p.Out > otStart ? Minutes(p.Out - (p.In > otStart ? p.In : otStart)) : 0);
     }
 
     /// <summary>

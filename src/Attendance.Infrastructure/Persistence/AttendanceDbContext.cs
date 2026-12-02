@@ -2,6 +2,7 @@ using Attendance.Domain.Capture;
 using Attendance.Domain.Identity;
 using Attendance.Domain.Leave;
 using Attendance.Domain.Organization;
+using Attendance.Domain.Overtime;
 using Attendance.Domain.Processing;
 using Attendance.Domain.Scheduling;
 using Microsoft.EntityFrameworkCore;
@@ -67,6 +68,13 @@ public class AttendanceDbContext(DbContextOptions<AttendanceDbContext> options) 
     public DbSet<LeaveApplicationDay> LeaveApplicationDays => Set<LeaveApplicationDay>();
 
     public DbSet<LeaveApproval> LeaveApprovals => Set<LeaveApproval>();
+
+    // Overtime (FR-5)
+    public DbSet<OvertimeRule> OvertimeRules => Set<OvertimeRule>();
+
+    public DbSet<OvertimeAuthorization> OvertimeAuthorizations => Set<OvertimeAuthorization>();
+
+    public DbSet<OvertimeRecord> OvertimeRecords => Set<OvertimeRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

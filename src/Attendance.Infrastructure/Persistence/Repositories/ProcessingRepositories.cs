@@ -3,6 +3,7 @@ using Attendance.Application.Processing.Abstractions;
 using Attendance.Application.Processing.Daily;
 using Attendance.Domain.Capture;
 using Attendance.Domain.Leave;
+using Attendance.Domain.Overtime;
 using Attendance.Domain.Processing;
 using Attendance.Shared.Paging;
 using Microsoft.EntityFrameworkCore;
@@ -127,7 +128,36 @@ internal sealed class AttendanceProcessingRepository(AttendanceDbContext db) : I
         return rows.CountAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<ProcessingOvertimeAuthorization>> LoadOvertimeAuthorizationsAsync(
+        IReadOnlyCollection<long> employeeIds, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
+        var ids = employeeIds.ToArray();
+
+        // At most one in force per employee and date (UX_OvertimeAuthorizations_Employee_Date_Authorized).
+        return await db.OvertimeAuthorizations.AsNoTracking()
+            .Where(a => EF.Parameter(ids).Contains(a.EmployeeId)
+                && a.AuthorizationDate >= from
+                && a.AuthorizationDate <= to
+                && a.Status == OvertimeAuthorizationStatus.Authorized)
+            .Select(a => new ProcessingOvertimeAuthorization(a.EmployeeId, a.AuthorizationDate, a.AuthorizedMinutes))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<OvertimeRecord>> LoadOvertimeRecordsAsync(
+        IReadOnlyCollection<long> employeeIds, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
+        var ids = employeeIds.ToArray();
+
+        // Removed records too: the unique key covers them, so a date with OT again restores its record.
+        return await db.OvertimeRecords
+            .IgnoreQueryFilters([ModelBuilderConventions.SoftDeleteFilter])
+            .Where(r => EF.Parameter(ids).Contains(r.EmployeeId) && r.AttendanceDate >= from && r.AttendanceDate <= to)
+            .ToListAsync(cancellationToken);
+    }
+
     public void Add(AttendanceDaily daily) => db.AttendanceDaily.Add(daily);
+
+    public void Add(OvertimeRecord record) => db.OvertimeRecords.Add(record);
 }
 
 internal sealed class ProcessingRunRepository(AttendanceDbContext db) : IProcessingRunRepository

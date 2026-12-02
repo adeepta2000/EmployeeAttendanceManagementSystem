@@ -13,7 +13,7 @@ public sealed class AttendanceDailyTests
 
     private static readonly AttendanceResult Present = new(
         Date, DayType.Working, AttendanceStatus.Present, new DateTime(2026, 11, 2, 9, 0, 0), new DateTime(2026, 11, 2, 18, 0, 0),
-        WorkedMinutes: 480, LateInMinutes: 0, EarlyOutMinutes: 0, OtMinutes: 0, OtMultiplier: 1.5m, OtEquivalentMinutes: 0,
+        WorkedMinutes: 480, LateInMinutes: 0, EarlyOutMinutes: 0, OtMinutes: 0, PunchedOtMinutes: 0, OtMultiplier: 1.5m, OtEquivalentMinutes: 0,
         OtExceedsDailyCap: false, Leave: null, IsRegularized: false, HasAnomaly: false, AnomalyNote: null);
 
     [Fact]

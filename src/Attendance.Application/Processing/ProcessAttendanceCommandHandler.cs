@@ -1,9 +1,11 @@
 using Attendance.Application.Common.Exceptions;
 using Attendance.Application.Common.Interfaces;
 using Attendance.Application.Common.Messaging;
+using Attendance.Application.Overtime.Abstractions;
 using Attendance.Application.Processing.Abstractions;
 using Attendance.Application.Scheduling.Abstractions;
 using Attendance.Domain.Common;
+using Attendance.Domain.Overtime;
 using Attendance.Domain.Processing;
 using Attendance.Domain.Scheduling;
 using Microsoft.Extensions.Logging;
@@ -21,14 +23,18 @@ namespace Attendance.Application.Processing;
 /// alone, so both converge on the same values.</para>
 /// <para>Approved leave (FR-6.6) comes from the leave days of finally approved applications: the calculator
 /// makes a full day OnLeave and applies BR-11 to a half day, and the row links the application.</para>
-/// <para>Not yet: OvertimeRecords and the monthly OT cap (Phase 5), and skipping dates in a locked period
-/// (Phase 6, FR-10.1).</para>
+/// <para>OT (FR-5): each date's rule comes from <see cref="OvertimeRuleBook"/> (the department's, else the company
+/// default), except that a date with an OT record keeps the rule the record was calculated with. In pre-approved
+/// mode the authorization in force limits the OT. A closed day with OT that counts gets an
+/// <see cref="OvertimeRecord"/> next to its AttendanceDaily row; one without loses its record. The monthly cap is
+/// then applied across every month the range touches, so the records outside the range are loaded too.</para>
+/// <para>Not yet: skipping dates in a locked period (Phase 6, FR-10.1).</para>
 /// </remarks>
 internal sealed class ProcessAttendanceCommandHandler(
     IAttendanceProcessingRepository repository,
     IProcessingRunRepository runs,
     ICalendarRepository calendars,
-    IOvertimeRuleProvider overtimeRules,
+    IOvertimeRuleRepository overtimeRules,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider,
     ILogger<ProcessAttendanceCommandHandler> logger)
@@ -53,7 +59,9 @@ internal sealed class ProcessAttendanceCommandHandler(
         var summary = AttendanceProcessingSummary.Empty;
         try
         {
-            summary = await ProcessAllAsync(employees, command, nowUtc, processedBy, cancellationToken);
+            // Rules are company configuration, a few dozen rows: loaded once per run.
+            var rules = new OvertimeRuleBook(await overtimeRules.ListAllAsync(cancellationToken));
+            summary = await ProcessAllAsync(employees, command, rules, nowUtc, processedBy, cancellationToken);
         }
         catch (Exception exception) when (command.RunId is not null && exception is not OperationCanceledException)
         {
@@ -74,6 +82,7 @@ internal sealed class ProcessAttendanceCommandHandler(
     private async Task<AttendanceProcessingSummary> ProcessAllAsync(
         IReadOnlyList<ProcessingEmployee> employees,
         ProcessAttendanceCommand command,
+        OvertimeRuleBook rules,
         DateTime nowUtc,
         string processedBy,
         CancellationToken cancellationToken)
@@ -85,7 +94,7 @@ internal sealed class ProcessAttendanceCommandHandler(
             {
                 try
                 {
-                    summary = summary.Add(await ProcessBatchAsync(batch, command.FromDate, command.ToDate, nowUtc, processedBy, cancellationToken));
+                    summary = summary.Add(await ProcessBatchAsync(batch, command.FromDate, command.ToDate, rules, nowUtc, processedBy, cancellationToken));
                     break;
                 }
                 catch (Exception exception) when (exception is DuplicateKeyException or ConcurrencyConflictException && attempt < MaxAttempts)
@@ -145,7 +154,13 @@ internal sealed class ProcessAttendanceCommandHandler(
     }
 
     private async Task<AttendanceProcessingSummary> ProcessBatchAsync(
-        ProcessingEmployee[] batch, DateOnly from, DateOnly to, DateTime nowUtc, string processedBy, CancellationToken cancellationToken)
+        ProcessingEmployee[] batch,
+        DateOnly from,
+        DateOnly to,
+        OvertimeRuleBook rules,
+        DateTime nowUtc,
+        string processedBy,
+        CancellationToken cancellationToken)
     {
         var ids = batch.Select(e => e.Id).ToArray();
         var nowLocal = BusinessTime.ToLocal(nowUtc);
@@ -163,6 +178,14 @@ internal sealed class ProcessAttendanceCommandHandler(
             .ToDictionary(d => (d.EmployeeId, d.Date));
         var existing = (await repository.LoadDailyAsync(ids, from, to, cancellationToken))
             .ToDictionary(d => (d.EmployeeId, d.AttendanceDate));
+        var authorizations = (await repository.LoadOvertimeAuthorizationsAsync(ids, from, to, cancellationToken))
+            .ToDictionary(a => (a.EmployeeId, a.Date), a => a.AuthorizedMinutes);
+
+        // Whole months, for the monthly cap: the records of the range are recalculated, the rest only re-flagged.
+        var otRecords = (await repository.LoadOvertimeRecordsAsync(
+                ids, new DateOnly(from.Year, from.Month, 1), EndOfMonth(to), cancellationToken))
+            .ToList();
+        var otByDate = otRecords.ToDictionary(r => (r.EmployeeId, r.AttendanceDate));
 
         int days = 0, created = 0, updated = 0, unchanged = 0, removed = 0, anomalies = 0, pending = 0;
 
@@ -173,6 +196,8 @@ internal sealed class ProcessAttendanceCommandHandler(
                 var key = (employee.Id, date);
                 var row = existing.GetValueOrDefault(key);
 
+                var otRecord = otByDate.GetValueOrDefault(key);
+
                 if (!employee.IsEmployedOn(date))
                 {
                     if (row?.Remove() == true)
@@ -180,6 +205,7 @@ internal sealed class ProcessAttendanceCommandHandler(
                         removed++;
                     }
 
+                    otRecord?.Remove();
                     continue;
                 }
 
@@ -187,6 +213,8 @@ internal sealed class ProcessAttendanceCommandHandler(
                 var shift = day.Shift?.ToTerms();
                 var regularization = regularizations.GetValueOrDefault(key);
                 var leave = leaveDays.GetValueOrDefault(key);
+                var authorized = authorizations.TryGetValue(key, out var minutes) ? minutes : (int?)null;
+                var otRule = rules.Resolve(otRecord?.OvertimeRuleId, day.DayType, employee.DepartmentId, date);
 
                 var result = AttendanceCalculator.Calculate(new AttendanceInput
                 {
@@ -203,7 +231,8 @@ internal sealed class ProcessAttendanceCommandHandler(
                         ? null
                         : new RegularizedTimes(regularization.RequestedInLocal, regularization.RequestedOutLocal),
                     Leave = leave?.Portion,
-                    Overtime = overtimeRules.Find(day.DayType, employee.DepartmentId, date),
+                    Overtime = otRule?.ToTerms(),
+                    AuthorizedOtMinutes = authorized,
                     NowLocal = nowLocal,
                 });
 
@@ -213,7 +242,8 @@ internal sealed class ProcessAttendanceCommandHandler(
 
                 if (row is null)
                 {
-                    repository.Add(AttendanceDaily.Create(employee.Id, day.Shift?.Id, result, nowUtc, processedBy, leave?.LeaveApplicationId));
+                    row = AttendanceDaily.Create(employee.Id, day.Shift?.Id, result, nowUtc, processedBy, leave?.LeaveApplicationId);
+                    repository.Add(row);
                     created++;
                 }
                 else if (row.Apply(day.Shift?.Id, result, nowUtc, processedBy, leave?.LeaveApplicationId))
@@ -226,10 +256,33 @@ internal sealed class ProcessAttendanceCommandHandler(
                 }
 
                 regularization?.MarkApplied();
+
+                if (OvertimeOutcome.From(result, otRule, authorized) is { } outcome)
+                {
+                    if (otRecord is null)
+                    {
+                        otRecord = OvertimeRecord.Create(row, outcome);
+                        repository.Add(otRecord);
+                        otRecords.Add(otRecord);
+                    }
+                    else
+                    {
+                        otRecord.Apply(outcome);
+                    }
+                }
+                else
+                {
+                    otRecord?.Remove();
+                }
             }
         }
+
+        // FR-5.4: flag, never truncate, the days that take an employee past a monthly cap.
+        OvertimeMonthlyCap.Apply(otRecords, ruleId => rules.FindById(ruleId)?.MonthlyCapMinutes);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return new AttendanceProcessingSummary(batch.Length, days, created, updated, unchanged, removed, anomalies, pending);
     }
+
+    private static DateOnly EndOfMonth(DateOnly date) => new DateOnly(date.Year, date.Month, 1).AddMonths(1).AddDays(-1);
 }

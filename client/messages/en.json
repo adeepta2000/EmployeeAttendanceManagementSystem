@@ -69,6 +69,8 @@
     "regularizationTimes": "Give the corrected in time, out time or both.",
     "outAfterIn": "The out time must be after the in time. For a night shift, tick “Out time is the next day”.",
     "rejectReason": "Say why you are rejecting it: the employee sees this, and it is kept with the request.",
+    "otReason": "Say why the overtime is needed: the team sees it, and it is kept with the authorization.",
+    "overrideReason": "Say why this overtime may go to payroll above its cap: it is kept with the record for the audit.",
     "days": "Enter days from 0 to {max}, with at most two decimals.",
     "signedDays": "Enter days within ±{max}, with at most two decimals (negative takes days away).",
     "halfDays": "Enter whole or half days (e.g. 1 or 1.5), more than 0 and at most {max}.",
@@ -1604,7 +1606,6 @@
       "overtime": "Overtime",
       "regularization": "Regularization"
     },
-    "soon": "soon",
     "countLabel": "{count} waiting",
     "listLabel": {
       "leave": "Leave applications waiting for you",
@@ -1617,17 +1618,36 @@
     "approveChecked": "Approve {count}",
     "waiting": {
       "leave": "{count, plural, one {# application} other {# applications}}, soonest first",
-      "regularization": "{count, plural, one {# correction} other {# corrections}}"
+      "regularization": "{count, plural, one {# correction} other {# corrections}}",
+      "overtime": "{count, plural, one {# day of overtime} other {# days of overtime}}, oldest first"
     },
     "overtime": {
-      "title": "Overtime approvals come next",
-      "body": "Overtime records and their approvals arrive with the overtime module. Nothing is waiting here yet."
+      "date": "Date",
+      "counted": "Counted overtime",
+      "worth": "Worth",
+      "atRate": "at {rate} for this day type",
+      "capHeld": "Above its cap. Approving records your decision, but the minutes stay out of payroll until HR releases them with a reason.",
+      "capReleased": "Above its cap; HR ({name}) has released it for payroll.",
+      "recorded": "What was recorded",
+      "recordedUnavailable": "The recorded day couldn't be loaded.",
+      "noPunches": "No punches",
+      "direction": {
+        "In": "in",
+        "Out": "out",
+        "Unknown": "punch"
+      },
+      "shift": "Shift {code}, {start}–{end}",
+      "worked": "worked {time}",
+      "month": "Their overtime in {month}",
+      "monthTotal": "{days, plural, one {# day} other {# days}}: {counted} counted, worth {worth}. Rejected days aren't counted.",
+      "effect": "Overtime comes only from punches (BR-05). Approving sends it to payroll as counted; rejecting keeps it out, with your reason."
     },
     "empty": {
       "title": "Nothing waiting on you.",
       "leave": "No leave applications need your decision.",
       "regularization": "No attendance corrections need your decision.",
-      "recent": "See recent decisions"
+      "recent": "See recent decisions",
+      "overtime": "No overtime needs your decision."
     },
     "detailLabel": "Request details",
     "detailEmpty": "When something arrives, its details show here.",
@@ -1649,7 +1669,8 @@
       "undone": "Undone. Nothing was sent.",
       "approved": {
         "leave": "Approved {name}'s leave.",
-        "regularization": "Approved {name}'s correction."
+        "regularization": "Approved {name}'s correction.",
+        "overtime": "Approved {name}'s overtime."
       },
       "approvedMany": "Approved {count} requests.",
       "failed": "{name}: {reason}"
@@ -1660,14 +1681,19 @@
       "unpaid": "Unpaid",
       "hrLevel": "HR step",
       "in": "In",
-      "out": "Out"
+      "out": "Out",
+      "dayType": {
+        "WeeklyOff": "weekly off",
+        "Holiday": "holiday"
+      }
     },
     "bulk": {
       "title": "{count, plural, one {Approve # request?} other {Approve # requests?}}",
       "description": "Each is approved as it stands, without a comment. You can undo for 5 seconds.",
       "leaves": "{days} left",
       "cancel": "Cancel",
-      "confirm": "Approve {count}"
+      "confirm": "Approve {count}",
+      "overCap": "above a cap"
     },
     "leave": {
       "applied": "applied {time}",
@@ -1712,6 +1738,194 @@
       "shift": "Shift {code}, {start}–{end}",
       "worked": "worked {time}",
       "effect": "Approving layers these times over the raw punches and recalculates the day. The raw punches stay as they are."
+    }
+  },
+  "overtime": {
+    "dayType": {
+      "Working": "Working day",
+      "WeeklyOff": "Weekly off",
+      "Holiday": "Holiday"
+    },
+    "standing": {
+      "capHeld": "Held: above cap",
+      "pending": "Awaiting manager",
+      "approved": "Approved",
+      "ready": "Approved for payroll",
+      "rejected": "Rejected"
+    },
+    "caps": {
+      "daily": "Daily cap",
+      "monthly": "Monthly cap",
+      "released": "released by HR"
+    },
+    "sum": {
+      "label": "{raw} counted × {multiplier} = {equivalent}"
+    },
+    "counted": {
+      "withinAuthorization": "Within the {authorized} authorized beforehand",
+      "limited": "Punches showed {punched}; only the {authorized} authorized beforehand counts"
+    },
+    "reject": {
+      "title": "Reject this overtime?",
+      "effect": "It stays on record but won't go to payroll, and it stops counting towards the monthly cap. The employee sees your reason.",
+      "reason": "Why are you rejecting it?",
+      "cancel": "Keep it",
+      "confirm": "Reject overtime"
+    },
+    "override": {
+      "title": "Release for payroll above the cap?",
+      "effect": "{minutes} counted, worth {equivalent}, go to payroll in full. Nothing is cut off.",
+      "stillPending": "The manager still has to approve it before it enters payroll.",
+      "approved": "The manager has approved it, so it is ready for payroll once released.",
+      "reason": "Why may this overtime exceed its cap?",
+      "cancel": "Cancel",
+      "confirm": "Release for payroll"
+    },
+    "mine": {
+      "title": "My overtime",
+      "description": "What your overtime is worth this month, and how it adds up.",
+      "monthLabel": "Month",
+      "previousMonth": "Previous month",
+      "nextMonth": "Next month",
+      "noEmployee": "Your account isn't linked to an employee record, so there is no overtime to show.",
+      "emptyTitle": "No overtime in {month}.",
+      "emptyBody": "Overtime is counted from your punches once a day is processed. The rules below say when it starts.",
+      "summaryLabel": "This month's overtime",
+      "equivalent": "Worth (equivalent hours)",
+      "counted": "Counted",
+      "days": "Days",
+      "cleared": "Approved for payroll",
+      "sentence": "Each day's counted overtime is multiplied by its day type's rate: {counted} counted is worth {equivalent}.",
+      "rejectedNote": "{count, plural, one {# rejected day isn't counted.} other {# rejected days aren't counted.}}",
+      "monthlyCap": "Monthly cap",
+      "capOf": "{used} of {cap}",
+      "byDayType": "By day type",
+      "dayType": "Day type",
+      "daysShort": "Days",
+      "countedShort": "Counted",
+      "rate": "Rate",
+      "equivalentShort": "Worth",
+      "total": "Total",
+      "daysTitle": "Day by day",
+      "rejectedBecause": "Rejected by {name}: “{reason}”",
+      "releasedBecause": "Released above the cap by {name}: “{reason}”"
+    },
+    "rules": {
+      "title": "How overtime is counted",
+      "none": "No overtime on this day type.",
+      "startsWorking": "Starts {minutes} min after your shift ends; arriving early never counts.",
+      "startsOff": "Every minute worked counts, once you work at least {minutes} min.",
+      "roundDown": "Rounded down to {minutes} min.",
+      "roundNearest": "Rounded to the nearest {minutes} min.",
+      "dailyCap": "daily cap {cap}",
+      "noDailyCap": "no daily cap",
+      "monthlyCap": "monthly cap {cap}",
+      "noMonthlyCap": "no monthly cap",
+      "preApproval": "Pre-approved: only overtime your manager authorizes beforehand counts."
+    },
+    "authorize": {
+      "title": "OT authorization",
+      "description": "Authorize overtime for your team before the day. Where a department's overtime is pre-approved, only authorized minutes count.",
+      "newTitle": "Authorize overtime",
+      "date": "Date",
+      "minutes": "Overtime allowed",
+      "minutesSuffix": "min",
+      "presets": "Common lengths",
+      "members": "Team members",
+      "search": "Search by name or code",
+      "chosen": "{count} of at most {max} chosen",
+      "selectAll": "Choose everyone listed",
+      "teamCount": "{count, plural, one {# person} other {# people}} in your team",
+      "loadingTeam": "Loading your team…",
+      "narrow": "showing the first 100: search to narrow",
+      "noTeam": "Nobody in your team yet.",
+      "noMatch": "Nobody matches that search.",
+      "already": "{minutes} already authorized",
+      "modePre": "pre-approved: only authorized overtime counts.",
+      "modeAuto": "calculated from punches: an authorization isn't needed and changes nothing.",
+      "modeNone": "no overtime rule: no overtime is counted.",
+      "reason": "Reason",
+      "reasonHint": "Your team and HR see it, e.g. “Export order due Friday”.",
+      "summary": "{count, plural, one {# person} other {# people}} · {date} · up to {minutes} each",
+      "summaryEmpty": "Choose a date and the people who will work late.",
+      "submit": "{count, plural, =0 {Authorize} one {Authorize # person} other {Authorize # people}}",
+      "done": "Authorized up to {minutes} on {date} for {count, plural, one {# person} other {# people}}.",
+      "listTitle": "Authorized",
+      "viewLabel": "Which authorizations",
+      "views": {
+        "upcoming": "Today and later",
+        "past": "Past"
+      },
+      "empty": {
+        "upcoming": "Nothing authorized from today on.",
+        "past": "No past authorizations."
+      },
+      "cancelled": "withdrawn",
+      "by": "{name}, {time}",
+      "changeAction": "Change",
+      "withdrawAction": "Withdraw",
+      "change": {
+        "title": "Change the authorization",
+        "hours": "Hours allowed",
+        "hoursInvalid": "Enter between 0.25 and 24 hours.",
+        "reason": "Reason",
+        "cancel": "Cancel",
+        "save": "Save"
+      },
+      "withdraw": {
+        "title": "Withdraw this authorization?",
+        "effect": "In pre-approved mode, overtime on that day then no longer counts. You can authorize it again until the day has passed.",
+        "keep": "Keep it",
+        "confirm": "Withdraw"
+      }
+    },
+    "review": {
+      "title": "OT review",
+      "description": "Exceptions first: overtime held back by a cap, then overtime still waiting for its manager.",
+      "monthLabel": "Month",
+      "previousMonth": "Previous month",
+      "nextMonth": "Next month",
+      "viewLabel": "Which overtime",
+      "views": {
+        "attention": "Needs a decision",
+        "capHeld": "Cap breaches",
+        "pending": "Awaiting manager",
+        "ready": "Payroll-ready",
+        "rejected": "Rejected",
+        "all": "All"
+      },
+      "filtersLabel": "Filters",
+      "search": "Search by name or code",
+      "department": "Department",
+      "allDepartments": "All departments",
+      "orderNote": "Sorted by what needs a decision, then oldest date first.",
+      "groups": {
+        "capHeld": {
+          "title": "Cap breaches",
+          "hint": "Held back from payroll until you release them with a reason (BR-07)."
+        },
+        "pending": {
+          "title": "Awaiting the manager",
+          "hint": "Not approved yet, so not in payroll (FR-5.6)."
+        },
+        "decided": {
+          "title": "Decided",
+          "hint": "Approved or rejected; nothing to do."
+        }
+      },
+      "emptyAttention": "Nothing needs a decision.",
+      "empty": "No overtime here.",
+      "emptyBody": "That is for {month} with the filters above.",
+      "seeAll": "See all overtime",
+      "release": "Release",
+      "approve": "Approve",
+      "reject": "Reject",
+      "approved": "Approved {name}'s overtime on {date}.",
+      "released": "Released by {name}: “{reason}”",
+      "approvedBy": "Approved by {name}",
+      "rejectedBy": "Rejected by {name}",
+      "own": "Your own overtime",
+      "ownHint": "Nobody decides or releases their own overtime (BR-09). Another HR officer or your manager does."
     }
   }
 }

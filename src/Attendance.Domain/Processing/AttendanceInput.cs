@@ -52,6 +52,13 @@ public sealed record AttendanceInput
     public OvertimeTerms? Overtime { get; init; }
 
     /// <summary>
+    /// The OT minutes a manager authorized for the date beforehand (FR-5.5); null without an authorization.
+    /// Used only when the rule <see cref="OvertimeTerms.RequiresPreApproval"/>: then OT is at most this, and
+    /// none without one. It never adds OT the punches don't show (BR-05).
+    /// </summary>
+    public int? AuthorizedOtMinutes { get; init; }
+
+    /// <summary>
     /// The current Asia/Dhaka wall-clock time. A day whose window hasn't ended yet is
     /// <see cref="AttendanceStatus.Pending"/>.
     /// </summary>
@@ -64,7 +71,14 @@ public sealed record AttendanceInput
 /// <param name="WorkedMinutes">The paired intervals less the part of the break not already taken between them (BR-02).</param>
 /// <param name="LateInMinutes">Minutes after the expected start when that is more than the grace (BR-03); otherwise 0.</param>
 /// <param name="EarlyOutMinutes">Minutes before the expected end when that is more than the grace; otherwise 0.</param>
-/// <param name="OtMinutes">OT after the threshold and rounding, recorded in full even above the cap (BR-05 to BR-07).</param>
+/// <param name="OtMinutes">
+/// The OT that counts: after the threshold and rounding, limited to the authorized minutes in pre-approved mode
+/// (FR-5.5), and recorded in full even above the cap (BR-05 to BR-07).
+/// </param>
+/// <param name="PunchedOtMinutes">
+/// The OT the punches show after the threshold and rounding, before any pre-approval limit. Equal to
+/// <paramref name="OtMinutes"/> in auto-calculated mode.
+/// </param>
 /// <param name="OtMultiplier">The multiplier of the day type's OT rule; 0 without a rule.</param>
 /// <param name="OtEquivalentMinutes"><paramref name="OtMinutes"/> times <paramref name="OtMultiplier"/>.</param>
 /// <param name="OtExceedsDailyCap">OT above the daily cap: flagged for HR review, never truncated (BR-07).</param>
@@ -82,6 +96,7 @@ public sealed record AttendanceResult(
     int LateInMinutes,
     int EarlyOutMinutes,
     int OtMinutes,
+    int PunchedOtMinutes,
     decimal OtMultiplier,
     int OtEquivalentMinutes,
     bool OtExceedsDailyCap,

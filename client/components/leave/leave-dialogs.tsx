@@ -16,7 +16,8 @@ import { LEAVE_COMMENT_MAX } from "@/lib/schemas/leave"
 import { DayCount } from "./leave-bits"
 
 /** A reason box: required ones say so and are announced when left empty (§4.5, §4.7). */
-function ReasonBox({
+/** A typed reason (§4.5): labelled, with its error linked and Ctrl/Cmd+Enter to send. Shared by the decision dialogs. */
+export function ReasonBox({
   label,
   value,
   onChange,
@@ -24,6 +25,7 @@ function ReasonBox({
   error,
   autoFocus,
   onSubmitShortcut,
+  maxLength = LEAVE_COMMENT_MAX,
 }: {
   label: string
   value: string
@@ -32,6 +34,7 @@ function ReasonBox({
   error: string | undefined
   autoFocus?: boolean
   onSubmitShortcut?: () => void
+  maxLength?: number
 }) {
   const id = useId()
   return (
@@ -56,7 +59,7 @@ function ReasonBox({
             onSubmitShortcut()
           }
         }}
-        maxLength={LEAVE_COMMENT_MAX}
+        maxLength={maxLength}
         rows={3}
         autoFocus={autoFocus}
         aria-invalid={!!error}

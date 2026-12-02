@@ -20,12 +20,13 @@ public sealed class DatabaseOptions
 }
 
 /// <summary>
-/// Brings the database up to date at startup: migrations first, then reference data, then (when
-/// enabled) the demo company.
+/// Brings the database up to date at startup: migrations first, then reference data (permissions and roles,
+/// the first OT rules), then (when enabled) the demo company.
 /// </summary>
 public sealed class DatabaseInitializer(
     AttendanceDbContext db,
     IdentitySeeder identitySeeder,
+    OvertimeRuleSeeder overtimeRuleSeeder,
     DemoDataSeeder demoDataSeeder,
     IOptions<DatabaseOptions> options,
     ILogger<DatabaseInitializer> logger)
@@ -43,6 +44,7 @@ public sealed class DatabaseInitializer(
         }
 
         await identitySeeder.SeedAsync(cancellationToken);
+        await overtimeRuleSeeder.SeedAsync(cancellationToken);
         await demoDataSeeder.SeedAsync(cancellationToken);
     }
 }

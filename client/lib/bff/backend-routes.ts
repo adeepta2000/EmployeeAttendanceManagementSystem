@@ -29,6 +29,17 @@ import {
   setLeaveBalanceSchema,
 } from "@/lib/schemas/leave"
 import {
+  approveOvertimeSchema,
+  effectiveOvertimeRuleQuerySchema,
+  overrideOvertimeCapSchema,
+  overtimeAuthorizationListQuerySchema,
+  overtimeRecordListQuerySchema,
+  overtimeRuleListQuerySchema,
+  raiseOvertimeAuthorizationsSchema,
+  rejectOvertimeSchema,
+  updateOvertimeAuthorizationSchema,
+} from "@/lib/schemas/overtime"
+import {
   activeFilterQuerySchema,
   deactivateEmployeeSchema,
   departmentSchema,
@@ -179,6 +190,20 @@ const routes: BackendRoute[] = [
   { method: "POST", pattern: "leave-applications/:id/approve", body: approveLeaveSchema },
   { method: "POST", pattern: "leave-applications/:id/reject", body: rejectLeaveSchema },
   { method: "POST", pattern: "leave-applications/:id/cancel", body: cancelLeaveSchema },
+
+  // Overtime (Phase 5): screens 10, 14's Overtime tab, 17 and 23. Rules are read only here (to explain the
+  // figures and show pre-approval mode); the System Settings screen (36) will edit them.
+  { method: "GET", pattern: "overtime-rules", query: overtimeRuleListQuerySchema },
+  { method: "GET", pattern: "overtime-rules/effective", query: effectiveOvertimeRuleQuerySchema },
+  { method: "GET", pattern: "overtime-authorizations", query: overtimeAuthorizationListQuerySchema },
+  { method: "POST", pattern: "overtime-authorizations/bulk", body: raiseOvertimeAuthorizationsSchema },
+  { method: "PUT", pattern: "overtime-authorizations/:id", body: updateOvertimeAuthorizationSchema },
+  { method: "POST", pattern: "overtime-authorizations/:id/cancel" },
+  { method: "GET", pattern: "overtime-records", query: overtimeRecordListQuerySchema },
+  { method: "GET", pattern: "overtime-records/:id" },
+  { method: "POST", pattern: "overtime-records/:id/approve", body: approveOvertimeSchema },
+  { method: "POST", pattern: "overtime-records/:id/reject", body: rejectOvertimeSchema },
+  { method: "POST", pattern: "overtime-records/:id/override-cap", body: overrideOvertimeCapSchema },
 ]
 
 const guid = z.guid()

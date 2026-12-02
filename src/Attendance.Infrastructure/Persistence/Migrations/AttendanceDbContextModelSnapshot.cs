@@ -1214,6 +1214,305 @@ namespace Attendance.Infrastructure.Persistence.Migrations
                     b.ToTable("WorkLocations", (string)null);
                 });
 
+            modelBuilder.Entity("Attendance.Domain.Overtime.OvertimeAuthorization", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateOnly>("AuthorizationDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("AuthorizedMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("CancelledAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<long?>("CancelledById")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<long>("EmployeeId")
+                        .HasColumnType("bigint");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("RequestedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<long>("RequestedById")
+                        .HasColumnType("bigint");
+
+                    b.Property<byte>("Status")
+                        .IsConcurrencyToken()
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CancelledById");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique();
+
+                    b.HasIndex("RequestedById");
+
+                    b.HasIndex(new[] { "EmployeeId", "AuthorizationDate" }, "IX_OvertimeAuthorizations_Employee_Date");
+
+                    b.HasIndex(new[] { "EmployeeId", "AuthorizationDate" }, "UX_OvertimeAuthorizations_Employee_Date_Authorized")
+                        .IsUnique()
+                        .HasFilter("[Status] = 1 AND [IsDeleted] = 0");
+
+                    b.ToTable("OvertimeAuthorizations", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_OvertimeAuthorizations_Cancelled", "CASE WHEN [Status] = 2 THEN 1 ELSE 0 END = CASE WHEN [CancelledById] IS NOT NULL AND [CancelledAtUtc] IS NOT NULL THEN 1 ELSE 0 END");
+
+                            t.HasCheckConstraint("CK_OvertimeAuthorizations_Minutes", "[AuthorizedMinutes] BETWEEN 1 AND 1440");
+
+                            t.HasCheckConstraint("CK_OvertimeAuthorizations_NotSelf", "[RequestedById] <> [EmployeeId]");
+                        });
+                });
+
+            modelBuilder.Entity("Attendance.Domain.Overtime.OvertimeRecord", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal>("AppliedMultiplier")
+                        .HasPrecision(4, 2)
+                        .HasColumnType("decimal(4,2)");
+
+                    b.Property<DateTime?>("ApprovedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ApprovedOtMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ApproverComment")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<long?>("ApproverId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("AttendanceDailyId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateOnly>("AttendanceDate")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("AuthorizedMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("CapOverriddenAtUtc")
+                        .IsConcurrencyToken()
+                        .HasColumnType("datetime2");
+
+                    b.Property<long?>("CapOverriddenById")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<byte>("DayType")
+                        .HasColumnType("tinyint");
+
+                    b.Property<long>("EmployeeId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("EquivalentMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("ExceedsDailyCap")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("ExceedsMonthlyCap")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("OverrideReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<long>("OvertimeRuleId")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("PunchedOtMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RawOtMinutes")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.Property<byte>("Status")
+                        .IsConcurrencyToken()
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApproverId");
+
+                    b.HasIndex("AttendanceDailyId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_OvertimeRecords_AttendanceDaily");
+
+                    b.HasIndex("CapOverriddenById");
+
+                    b.HasIndex("OvertimeRuleId");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique();
+
+                    b.HasIndex("AttendanceDate", "Status")
+                        .HasDatabaseName("IX_OvertimeRecords_Date_Status");
+
+                    b.HasIndex("EmployeeId", "AttendanceDate")
+                        .IsUnique()
+                        .HasDatabaseName("UX_OvertimeRecords_Employee_Date");
+
+                    b.ToTable("OvertimeRecords", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_OvertimeRecords_Decision", "CASE WHEN [Status] IN (2, 3) THEN 1 ELSE 0 END = CASE WHEN [ApproverId] IS NOT NULL AND [ApprovedAtUtc] IS NOT NULL THEN 1 ELSE 0 END");
+
+                            t.HasCheckConstraint("CK_OvertimeRecords_Minutes", "[RawOtMinutes] > 0 AND [PunchedOtMinutes] >= [RawOtMinutes] AND [EquivalentMinutes] >= 0 AND ([AuthorizedMinutes] IS NULL OR [AuthorizedMinutes] >= 0) AND ([ApprovedOtMinutes] IS NULL OR [ApprovedOtMinutes] >= 0)");
+
+                            t.HasCheckConstraint("CK_OvertimeRecords_Multiplier", "[AppliedMultiplier] > 0");
+
+                            t.HasCheckConstraint("CK_OvertimeRecords_Override", "([CapOverriddenAtUtc] IS NULL AND [CapOverriddenById] IS NULL AND [OverrideReason] IS NULL) OR ([CapOverriddenAtUtc] IS NOT NULL AND [CapOverriddenById] IS NOT NULL AND [OverrideReason] IS NOT NULL AND ([ExceedsDailyCap] = 1 OR [ExceedsMonthlyCap] = 1))");
+                        });
+                });
+
+            modelBuilder.Entity("Attendance.Domain.Overtime.OvertimeRule", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int?>("DailyCapMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<byte>("DayType")
+                        .HasColumnType("tinyint");
+
+                    b.Property<long?>("DepartmentId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("EffectiveTo")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("MinimumMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("MonthlyCapMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Multiplier")
+                        .HasPrecision(4, 2)
+                        .HasColumnType("decimal(4,2)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("RequiresPreApproval")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("RoundingMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<byte>("RoundingMode")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique();
+
+                    b.HasIndex("DepartmentId", "DayType", "EffectiveFrom")
+                        .HasDatabaseName("IX_OvertimeRules_Department_DayType_From");
+
+                    b.ToTable("OvertimeRules", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_OvertimeRules_Effective", "[EffectiveTo] IS NULL OR [EffectiveTo] >= [EffectiveFrom]");
+
+                            t.HasCheckConstraint("CK_OvertimeRules_Minutes", "[MinimumMinutes] >= 0 AND [RoundingMinutes] >= 0 AND ([DailyCapMinutes] IS NULL OR [DailyCapMinutes] > 0) AND ([MonthlyCapMinutes] IS NULL OR [MonthlyCapMinutes] > 0)");
+
+                            t.HasCheckConstraint("CK_OvertimeRules_Multiplier", "[Multiplier] > 0");
+                        });
+                });
+
             modelBuilder.Entity("Attendance.Domain.Processing.AttendanceDaily", b =>
                 {
                     b.Property<long>("Id")
@@ -1996,6 +2295,83 @@ namespace Attendance.Infrastructure.Persistence.Migrations
                     b.Navigation("WeeklyOffPattern");
 
                     b.Navigation("WorkLocation");
+                });
+
+            modelBuilder.Entity("Attendance.Domain.Overtime.OvertimeAuthorization", b =>
+                {
+                    b.HasOne("Attendance.Domain.Organization.Employee", "CancelledBy")
+                        .WithMany()
+                        .HasForeignKey("CancelledById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Attendance.Domain.Organization.Employee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Attendance.Domain.Organization.Employee", "RequestedBy")
+                        .WithMany()
+                        .HasForeignKey("RequestedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CancelledBy");
+
+                    b.Navigation("Employee");
+
+                    b.Navigation("RequestedBy");
+                });
+
+            modelBuilder.Entity("Attendance.Domain.Overtime.OvertimeRecord", b =>
+                {
+                    b.HasOne("Attendance.Domain.Organization.Employee", "Approver")
+                        .WithMany()
+                        .HasForeignKey("ApproverId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Attendance.Domain.Processing.AttendanceDaily", "AttendanceDaily")
+                        .WithMany()
+                        .HasForeignKey("AttendanceDailyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Attendance.Domain.Organization.Employee", "CapOverriddenBy")
+                        .WithMany()
+                        .HasForeignKey("CapOverriddenById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Attendance.Domain.Organization.Employee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Attendance.Domain.Overtime.OvertimeRule", "OvertimeRule")
+                        .WithMany()
+                        .HasForeignKey("OvertimeRuleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Approver");
+
+                    b.Navigation("AttendanceDaily");
+
+                    b.Navigation("CapOverriddenBy");
+
+                    b.Navigation("Employee");
+
+                    b.Navigation("OvertimeRule");
+                });
+
+            modelBuilder.Entity("Attendance.Domain.Overtime.OvertimeRule", b =>
+                {
+                    b.HasOne("Attendance.Domain.Organization.Department", "Department")
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Department");
                 });
 
             modelBuilder.Entity("Attendance.Domain.Processing.AttendanceDaily", b =>

@@ -29,10 +29,11 @@ export function useEmployeeList(query: EmployeeListQuery) {
   })
 }
 
-export function useEmployee(id: string) {
+export function useEmployee(id: string, enabled = true) {
   return useQuery({
     queryKey: queryKeys.employee(id),
     queryFn: ({ signal }) => backend.get<Employee>(`employees/${id}`, undefined, signal),
+    enabled: enabled && !!id,
   })
 }
 

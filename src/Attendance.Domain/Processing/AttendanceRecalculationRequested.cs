@@ -31,4 +31,7 @@ public enum RecalculationReason
 
     /// <summary>Approved leave was cancelled, so its dates are attendance days again (FR-6.7).</summary>
     LeaveCancelled = 5,
+
+    /// <summary>An OT authorization was raised, changed or cancelled, so the date's pre-approved OT changes (FR-5.5).</summary>
+    OvertimeAuthorizationChanged = 6,
 }

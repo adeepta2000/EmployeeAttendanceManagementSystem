@@ -55,7 +55,10 @@ public sealed class AttendanceDaily : BaseEntity, IHasPublicId, ISoftDeletable
 
     public int EarlyOutMinutes { get; private set; }
 
-    /// <summary>Raw OT minutes after threshold and rounding (BR-05, BR-06), before any approval.</summary>
+    /// <summary>
+    /// The OT that counts, after threshold and rounding (BR-05, BR-06) and, in pre-approved mode, the authorized
+    /// limit (FR-5.5); before any approval. The day's <see cref="Overtime.OvertimeRecord"/> holds the rest.
+    /// </summary>
     public int OtMinutes { get; private set; }
 
     /// <summary>The approved leave application covering the date, if any (FR-6.6).</summary>

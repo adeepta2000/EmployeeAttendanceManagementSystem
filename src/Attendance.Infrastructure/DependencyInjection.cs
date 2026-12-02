@@ -4,7 +4,7 @@ using Attendance.Application.Common.Interfaces;
 using Attendance.Application.Identity.Abstractions;
 using Attendance.Application.Leave.Abstractions;
 using Attendance.Application.Organization.Abstractions;
-using Attendance.Application.Processing;
+using Attendance.Application.Overtime.Abstractions;
 using Attendance.Application.Processing.Abstractions;
 using Attendance.Application.Scheduling.Abstractions;
 using Attendance.Domain.Leave;
@@ -55,6 +55,11 @@ public static class DependencyInjection
         services.AddOptions<DatabaseOptions>().Bind(configuration.GetSection(DatabaseOptions.SectionName));
         services.AddScoped<DatabaseInitializer>();
         services.AddScoped<IdentitySeeder>();
+        services.AddOptions<OvertimeDefaultsOptions>()
+            .Bind(configuration.GetSection(OvertimeDefaultsOptions.SectionName))
+            .Validate(o => o.IsValid, OvertimeDefaultsOptions.ValidationMessage)
+            .ValidateOnStart();
+        services.AddScoped<OvertimeRuleSeeder>();
 
         services.AddOptions<DemoDataOptions>()
             .Bind(configuration.GetSection(DemoDataOptions.SectionName))
@@ -105,10 +110,10 @@ public static class DependencyInjection
             .Validate(o => o.IsValid, StorageOptions.ValidationMessage)
             .ValidateOnStart();
         services.AddSingleton<IFileStore, LocalFileStore>();
-        services.AddOptions<OvertimeOptions>()
-            .Bind(configuration.GetSection(OvertimeOptions.SectionName))
-            .Validate(o => o.IsValid, OvertimeOptions.ValidationMessage)
-            .ValidateOnStart();
+
+        services.AddScoped<IOvertimeRuleRepository, OvertimeRuleRepository>();
+        services.AddScoped<IOvertimeAuthorizationRepository, OvertimeAuthorizationRepository>();
+        services.AddScoped<IOvertimeRecordRepository, OvertimeRecordRepository>();
         services.AddBackgroundJobs(configuration, connectionString);
 
         services.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();

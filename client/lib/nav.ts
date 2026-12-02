@@ -62,9 +62,9 @@ export const navigation: NavGroup[] = [
   {
     id: "overtime",
     items: [
-      { id: "myOvertime", href: "/overtime/me", rule: { all: [P.Attendance.Punch] }, available: false },
-      { id: "otAuthorization", href: "/overtime/authorize", rule: { all: [P.Overtime.Authorize] }, available: false },
-      { id: "otReview", href: "/overtime/review", rule: { all: [P.Overtime.Override] }, available: false },
+      { id: "myOvertime", href: "/overtime/me", rule: { all: [P.Attendance.Punch] }, available: true },
+      { id: "otAuthorization", href: "/overtime/authorize", rule: { all: [P.Overtime.Authorize] }, available: true },
+      { id: "otReview", href: "/overtime/review", rule: { all: [P.Overtime.Override] }, available: true },
     ],
   },
   {

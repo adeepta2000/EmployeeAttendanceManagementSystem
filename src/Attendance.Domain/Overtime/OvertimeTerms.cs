@@ -27,12 +27,22 @@ public enum OvertimeRoundingMode : byte
 /// The most OT one day should have; null for no cap. More than this is still recorded in full, and flagged
 /// for HR review (BR-07, FR-5.4).
 /// </param>
+/// <param name="MonthlyCapMinutes">
+/// The most OT one employee should have in a calendar month; null for no cap. Days past it are recorded in full
+/// and flagged, like the daily cap (FR-5.4).
+/// </param>
+/// <param name="RequiresPreApproval">
+/// The department's pre-approved mode (FR-5.5): only minutes a manager authorized before the day count, and none
+/// without an authorization. Otherwise OT is auto-calculated from the punches.
+/// </param>
 public sealed record OvertimeTerms(
     decimal Multiplier,
     int MinimumMinutes = 0,
     int RoundingMinutes = 0,
     OvertimeRoundingMode RoundingMode = OvertimeRoundingMode.Down,
-    int? DailyCapMinutes = null)
+    int? DailyCapMinutes = null,
+    int? MonthlyCapMinutes = null,
+    bool RequiresPreApproval = false)
 {
     /// <summary>Rounds raw OT minutes by the rule's step and mode.</summary>
     public int Round(int minutes)
@@ -59,4 +69,16 @@ public sealed record OvertimeTerms(
         (int)Math.Round(minutes * Multiplier, MidpointRounding.AwayFromZero);
 
     public bool ExceedsDailyCap(int minutes) => DailyCapMinutes is { } cap && minutes > cap;
+
+    /// <summary>
+    /// The OT minutes that count, from the minutes the punches show past the threshold, before rounding: all of
+    /// them in auto-calculated mode; in pre-approved mode at most the authorized minutes, and none without an
+    /// authorization (FR-5.5). Rounded last, so the rounding policy applies to what counts.
+    /// </summary>
+    /// <param name="punchedMinutes">OT minutes from the punches, not yet rounded.</param>
+    /// <param name="authorizedMinutes">The minutes authorized for the day; null when there is no authorization.</param>
+    public int Count(int punchedMinutes, int? authorizedMinutes) =>
+        RequiresPreApproval
+            ? Round(Math.Min(punchedMinutes, authorizedMinutes ?? 0))
+            : Round(punchedMinutes);
 }
