@@ -81,7 +81,8 @@
     "minWholeDays": "Without half days, the fewest days per application must be whole days.",
     "oneHalfOnly": "A one-day application is the first half or the second half, not both.",
     "attachmentType": "Attach a PDF, PNG or JPEG file.",
-    "attachmentSize": "Attach a file of at most {max} MB."
+    "attachmentSize": "Attach a file of at most {max} MB.",
+    "unlockReason": "Say why the month must be reopened: it goes to the audit log with the unlock."
   },
   "auth": {
     "login": {
@@ -1020,7 +1021,9 @@
       },
       "inGeofence": "at the workplace",
       "immutable": "Raw punches are never changed. A correction is layered on top.",
-      "requests": "Correction requests"
+      "requests": "Correction requests",
+      "addRegularization": "Add regularization",
+      "othersCorrection": "Only {name} can request a correction to their own day. Ask them to raise one from My requests."
     },
     "requestStatus": {
       "Pending": "Pending",
@@ -1926,6 +1929,241 @@
       "rejectedBy": "Rejected by {name}",
       "own": "Your own overtime",
       "ownHint": "Nobody decides or releases their own overtime (BR-09). Another HR officer or your manager does."
+    }
+  },
+  "reports": {
+    "names": {
+      "daily-register": "Daily attendance register",
+      "muster-roll": "Monthly muster roll",
+      "overtime-summary": "OT summary",
+      "late-early": "Late arrival / early departure",
+      "leave-ledger": "Leave ledger",
+      "absenteeism": "Absenteeism trend"
+    },
+    "about": {
+      "daily-register": "Every employee-day of up to 31 dates",
+      "muster-roll": "Status codes by day, totals per person",
+      "overtime-summary": "Month's OT by day type and rate",
+      "late-early": "Late arrivals and early departures",
+      "leave-ledger": "Balances and applications for a year",
+      "absenteeism": "Absence rate by department, month by month"
+    },
+    "muster": {
+      "title": "Muster roll",
+      "description": "{count, plural, =0 {No one} one {# employee} other {# employees}} · {month} · {department}",
+      "allDepartments": "every department",
+      "caption": "Muster roll for {month}: employees down the rows, the days across, a status code in each cell. Use the arrow keys to move and Enter to open a day.",
+      "employee": "Employee",
+      "notProcessed": "Not processed",
+      "presentLate": "Present, late",
+      "legend": "Status codes",
+      "retry": "Try again",
+      "anomalies": "Days with anomalies",
+      "empty": "No one in this view was employed in {month}.",
+      "emptySearch": "No one on this page matches “{q}”.",
+      "phoneNote": "The day-by-day grid needs a larger screen; here are each person's totals for the month.",
+      "filters": {
+        "label": "Muster roll filters",
+        "month": "Month",
+        "previous": "Previous month",
+        "next": "Next month",
+        "department": "Department",
+        "allDepartments": "All departments",
+        "search": "Find an employee",
+        "searchPlaceholder": "Code or name"
+      },
+      "totals": {
+        "present": "Present",
+        "late": "Late",
+        "halfDay": "Half days",
+        "absent": "Absent",
+        "leave": "Leave",
+        "paid": "Paid days",
+        "ot": "Overtime (h:mm)"
+      },
+      "totalCodes": {
+        "present": "P",
+        "late": "L",
+        "halfDay": "HD",
+        "absent": "A",
+        "leave": "LV",
+        "paid": "Paid",
+        "ot": "OT"
+      },
+      "pages": "Pages of employees",
+      "pageRange": "Employees {from}–{to} of {total}",
+      "previousPage": "Previous 500 employees",
+      "nextPage": "Next 500 employees"
+    },
+    "hub": {
+      "title": "Reports",
+      "description": "Pick a report, set its parameters and check the preview, then export it to Excel or PDF.",
+      "pick": "Reports",
+      "preview": "Preview",
+      "loading": "Loading the preview",
+      "noRows": "No rows",
+      "showing": "{from}–{to} of {total}",
+      "pageOf": "Page {page} of {pages}",
+      "previousPage": "Previous",
+      "nextPage": "Next",
+      "empty": "Nothing matches these parameters.",
+      "caption": "{name}: preview",
+      "fixParameters": "Fix the parameters above to see the report.",
+      "rangeOrder": "The end date can't be before the start date.",
+      "rangeTooLong": "This report covers at most {max} days, both dates included. Shorten the range.",
+      "details": {
+        "daily-register": "Each processed employee-day with its shift, times, worked minutes, late, early and OT (FR-9.1). At most 31 days.",
+        "muster-roll": "Employees down the rows, the month's days across, a status code in each cell and totals per person (FR-9.2).",
+        "overtime-summary": "Per employee, the month's OT split by day type with the multiplier applied; rejected OT is left out (FR-9.3).",
+        "late-early": "The days someone arrived after the grace period or left before the shift ended (FR-9.4). At most 92 days.",
+        "leave-ledger": "Per employee and leave type: the year's entitlement, what was taken or is reserved, and what is left (FR-9.5).",
+        "absenteeism": "Absent days (half days count half) against scheduled working days, per department and month (FR-9.6). Planned leave isn't absenteeism."
+      },
+      "parameters": {
+        "label": "Report parameters",
+        "from": "From",
+        "to": "To",
+        "month": "Month",
+        "previousMonth": "Previous month",
+        "nextMonth": "Next month",
+        "year": "Year",
+        "department": "Department",
+        "allDepartments": "All departments",
+        "status": "Status",
+        "allStatuses": "All statuses",
+        "kind": "Show",
+        "kinds": {
+          "Both": "Both",
+          "Late": "Late in",
+          "Early": "Early out"
+        },
+        "employee": "Employee",
+        "everyone": "Everyone with leave",
+        "openGrid": "Open the grid"
+      }
+    },
+    "columns": {
+      "date": "Date",
+      "code": "Code",
+      "employee": "Employee",
+      "department": "Department",
+      "shift": "Shift",
+      "status": "Status",
+      "in": "In",
+      "out": "Out",
+      "worked": "Worked",
+      "late": "Late",
+      "early": "Early",
+      "ot": "OT",
+      "present": "Present",
+      "absent": "Absent",
+      "halfDay": "Half days",
+      "onLeave": "On leave",
+      "weeklyOff": "Weekly offs",
+      "holiday": "Holidays",
+      "lateDays": "Late days",
+      "earlyDays": "Early days",
+      "lateTime": "Late in total",
+      "earlyTime": "Early out total",
+      "anomalies": "Anomalies",
+      "notProcessed": "Not processed",
+      "paid": "Paid days",
+      "employees": "Employees",
+      "byDayType": "By day type",
+      "days": "Days",
+      "daysCount": "{count, plural, one {# day} other {# days}}",
+      "counted": "Counted",
+      "equivalent": "Worth",
+      "approved": "Approved",
+      "payrollReady": "Payroll-ready",
+      "pendingDays": "Pending days",
+      "capHeld": "Held by a cap",
+      "leaveType": "Leave type",
+      "unpaid": "unpaid",
+      "granted": "Granted",
+      "taken": "Taken",
+      "reserved": "Reserved",
+      "available": "Available",
+      "applications": "Applications",
+      "total": "Total",
+      "company": "Company",
+      "absenteeismTitle": "{absent} absent, {half} half days, of {scheduled} scheduled days"
+    },
+    "exports": {
+      "label": "Export",
+      "excel": "Excel",
+      "pdf": "PDF",
+      "downloaded": "Downloaded {fileName}",
+      "queuedTitle": "Export queued",
+      "queuedBody": "{rows, plural, one {# row} other {# rows}} is too many to build at once. We'll tell you here when the file is ready; you can keep working.",
+      "queuedInline": "Building the {format} file in the background ({rows, plural, one {# row} other {# rows}}). You can keep working or leave this screen: you'll be notified when it's ready.",
+      "readyInline": "The file is ready ({rows, plural, one {# row} other {# rows}}).",
+      "readyTitle": "{name} is ready",
+      "readyBody": "{format} file, {rows, plural, one {# row} other {# rows}}.",
+      "failedTitle": "{name} couldn't be exported",
+      "failedBody": "The export failed. Try again; if it keeps failing, tell IT.",
+      "failedRequest": "Couldn't export the report",
+      "download": "Download",
+      "downloadFile": "Download {fileName}",
+      "dismiss": "Dismiss",
+      "recent": "Your recent exports",
+      "recentHint": "Large exports are built in the background and kept here for you to download.",
+      "rows": "{rows, plural, one {# row} other {# rows}}",
+      "statuses": {
+        "Queued": "Queued",
+        "Running": "Building",
+        "Succeeded": "Ready",
+        "Failed": "Failed"
+      }
+    }
+  },
+  "periods": {
+    "title": "Period lock",
+    "intro": "Lock each month once it is processed and checked.",
+    "description": "{year}: {locked, plural, =0 {no month locked} one {# month locked} other {# months locked}}, {ready, plural, =0 {none waiting} one {# ended month waiting to be locked} other {# ended months waiting to be locked}}.",
+    "whatLocks": "A locked month is final for payroll: no punch, import, regularization, leave, overtime, roster change or processing run can change it. Lock a month after it is processed and its anomalies are resolved. Only an HR manager can unlock one, with a reason that is kept in the audit log.",
+    "yearLabel": "Year",
+    "previousYear": "Previous year",
+    "nextYear": "Next year",
+    "boardLabel": "Months of {year}",
+    "someone": "someone",
+    "lockedBy": "Locked by {name} on {time}.",
+    "unlockedBy": "Last unlocked by {name} on {time}:",
+    "runningBody": "In progress. It can be locked once it ends on {end}.",
+    "upcomingBody": "Not started yet.",
+    "lock": "Lock",
+    "unlock": "Unlock",
+    "unlockNeedsManager": "Only an HR manager can unlock it.",
+    "musterRoll": "Muster roll",
+    "standing": {
+      "locked": "Locked",
+      "ready": "Open",
+      "running": "In progress",
+      "upcoming": "Not started"
+    },
+    "readiness": {
+      "days": "Processed days",
+      "pending": "Pending",
+      "anomalies": "Anomalies",
+      "nothingProcessed": "Nothing has been processed for this month yet. Run processing before locking it."
+    },
+    "lockDialog": {
+      "title": "Lock {month}?",
+      "description": "Once it is locked, the month's attendance is final:",
+      "effectPunches": "No new punches or imported punches for its dates.",
+      "effectRequests": "No regularizations, leave or overtime decisions that touch it.",
+      "effectProcessing": "Processing runs skip it, so nothing is recalculated.",
+      "openIssues": "This month still has {pending, plural, =0 {no pending days} one {# pending day} other {# pending days}} and {anomalies, plural, =0 {no anomalies} one {# anomaly} other {# anomalies}}. Locking now freezes them as they are.",
+      "cancel": "Cancel",
+      "confirm": "Lock {month}"
+    },
+    "unlockDialog": {
+      "title": "Unlock {month}?",
+      "description": "Punches, requests and processing will be able to change this month again until it is relocked. The reason is kept in the audit log with your name.",
+      "lockedSince": "Locked by {name} on {time}.",
+      "reason": "Why does it need to be reopened?",
+      "cancel": "Keep it locked",
+      "confirm": "Unlock {month}"
     }
   }
 }

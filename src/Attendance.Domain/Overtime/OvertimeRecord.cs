@@ -1,4 +1,5 @@
 using Attendance.Domain.Common;
+using Attendance.Domain.Notifications;
 using Attendance.Domain.Organization;
 using Attendance.Domain.Processing;
 using Attendance.Domain.Scheduling;
@@ -64,10 +65,12 @@ public sealed record OvertimeOutcome(
 /// any override no longer fit: the record goes back to Pending, and an override is cleared. A change in the cap
 /// flags alone keeps the decision but clears the override.</para>
 /// </remarks>
-public sealed class OvertimeRecord : BaseEntity, IHasPublicId, ISoftDeletable
+public sealed class OvertimeRecord : BaseEntity, IHasPublicId, ISoftDeletable, IHasDomainEvents
 {
     public const int CommentMaxLength = 500;
     public const int OverrideReasonMaxLength = 500;
+
+    private readonly List<IDomainEvent> _domainEvents = [];
 
     // For EF Core and Create.
     private OvertimeRecord()
@@ -141,6 +144,9 @@ public sealed class OvertimeRecord : BaseEntity, IHasPublicId, ISoftDeletable
 
     public bool ExceedsCap => ExceedsDailyCap || ExceedsMonthlyCap;
 
+    /// <summary><see cref="OvertimeAwaitingApproval"/> when the record becomes pending (FR-11.2).</summary>
+    public IReadOnlyCollection<IDomainEvent> DomainEvents => _domainEvents;
+
     public bool IsCapOverridden => CapOverriddenAtUtc is not null;
 
     /// <summary>
@@ -165,6 +171,7 @@ public sealed class OvertimeRecord : BaseEntity, IHasPublicId, ISoftDeletable
             Status = OvertimeRecordStatus.Pending,
         };
         record.Write(outcome);
+        record._domainEvents.Add(new OvertimeAwaitingApproval(record.PublicId));
         return record;
     }
 
@@ -186,12 +193,19 @@ public sealed class OvertimeRecord : BaseEntity, IHasPublicId, ISoftDeletable
             || AppliedMultiplier != outcome.Multiplier;
         var flagChanged = ExceedsDailyCap != outcome.ExceedsDailyCap;
 
+        // The manager was already told about a live pending record; a restored or reset one is news again.
+        var wasAwaiting = !IsDeleted && Status == OvertimeRecordStatus.Pending;
+
         Write(outcome);
         IsDeleted = false;
 
         if (countsChanged)
         {
             ResetDecision();
+            if (!wasAwaiting)
+            {
+                _domainEvents.Add(new OvertimeAwaitingApproval(PublicId));
+            }
         }
 
         if (countsChanged || flagChanged)
@@ -226,6 +240,8 @@ public sealed class OvertimeRecord : BaseEntity, IHasPublicId, ISoftDeletable
         IsDeleted = true;
         return true;
     }
+
+    public void ClearDomainEvents() => _domainEvents.Clear();
 
     /// <summary>True when <paramref name="employeeId"/> is the record's employee, so they can't decide it (BR-09).</summary>
     public bool IsFor(long employeeId) => EmployeeId == employeeId;

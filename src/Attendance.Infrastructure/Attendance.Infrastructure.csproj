@@ -9,6 +9,7 @@
     <PackageReference Include="Hangfire.NetCore" />
     <PackageReference Include="Hangfire.SqlServer" />
     <PackageReference Include="Newtonsoft.Json" />
+    <PackageReference Include="QuestPDF" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
     <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" />
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />

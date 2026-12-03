@@ -123,7 +123,10 @@ internal sealed class LeaveApplicationConfiguration : IEntityTypeConfiguration<L
         builder.Navigation(a => a.Approvals).UsePropertyAccessMode(PropertyAccessMode.Field);
 
         builder.HasIndex(a => new { a.EmployeeId, a.FromDate, a.ToDate }).HasDatabaseName(EmployeeDatesIndex);
-        builder.HasIndex(a => new { a.Status, a.FromDate }).HasDatabaseName(StatusIndex);
+        // Covering for the pending-approval counts (dashboards) and the inboxes' status filters.
+        builder.HasIndex(a => new { a.Status, a.FromDate })
+            .IncludeProperties(a => new { a.EmployeeId, a.IsDeleted })
+            .HasDatabaseName(StatusIndex);
     }
 }
 
@@ -147,7 +150,15 @@ internal sealed class LeaveApplicationDayConfiguration : IEntityTypeConfiguratio
             .IsUnique()
             .HasFilter("[IsDeleted] = 0")
             .HasDatabaseName(EmployeeDateIndex);
+
+        // Who is on leave on a date, across the company (the dashboards' "today").
+        builder.HasIndex(d => d.LeaveDate)
+            .IncludeProperties(d => new { d.EmployeeId, d.DayPortion, d.LeaveApplicationId })
+            .HasFilter("[IsDeleted] = 0")
+            .HasDatabaseName(DateIndex);
     }
+
+    public const string DateIndex = "IX_LeaveApplicationDays_LeaveDate";
 }
 
 internal sealed class LeaveApprovalConfiguration : IEntityTypeConfiguration<LeaveApproval>

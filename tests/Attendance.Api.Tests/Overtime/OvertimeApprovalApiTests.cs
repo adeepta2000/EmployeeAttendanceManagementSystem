@@ -150,7 +150,7 @@ public sealed class OvertimeApprovalApiTests(AttendanceApiFactory api)
         var team = await OvertimeTeam.CreateAsync(api);
         var august = new DateOnly(2026, 8, 3);
         var record = await RecordAsync(team, team.EmployeeRecord, august, 20, 0);
-        api.PeriodLocks.Lock(2026, 8);
+        await api.PeriodLocks.LockAsync(2026, 8);
         try
         {
             var response = await team.Manager.PostAsync($"/api/overtime-records/{record.PublicId}/approve");
@@ -158,7 +158,7 @@ public sealed class OvertimeApprovalApiTests(AttendanceApiFactory api)
         }
         finally
         {
-            api.PeriodLocks.Unlock(2026, 8);
+            await api.PeriodLocks.UnlockAsync(2026, 8);
         }
     }
 

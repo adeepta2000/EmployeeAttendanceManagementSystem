@@ -1,5 +1,6 @@
 using Attendance.Domain.Common;
 using Attendance.Domain.Leave;
+using Attendance.Domain.Notifications;
 using Attendance.Domain.Processing;
 using Attendance.Domain.Tests.Capture;
 using FluentAssertions;
@@ -29,7 +30,8 @@ public sealed class LeaveApplicationTests
         application.TotalDays.Should().Be(3);
         application.Days.Select(d => (d.LeaveDate, d.EmployeeId)).Should().Equal((Tue1, 1L), (Tue1.AddDays(1), 1L), (Thu3, 1L));
         application.HoldsReservation.Should().BeTrue();
-        application.DomainEvents.Should().BeEmpty();
+        application.DomainEvents.Should().ContainSingle("FR-11.2: the approver hears of it")
+            .Which.Should().Be(new LeaveApplicationSubmitted(application.PublicId));
     }
 
     [Fact]
@@ -43,8 +45,10 @@ public sealed class LeaveApplicationTests
         application.AwaitingLevel.Should().BeNull();
         application.Approvals.Should().ContainSingle().Which.Should().Match<LeaveApproval>(a =>
             a.ApprovalLevel == LeaveApprovalLevel.Manager && a.ApproverId == 2 && a.Status == LeaveApprovalDecision.Approved && a.Comment == "Enjoy");
-        application.DomainEvents.Should().ContainSingle().Which.Should().BeEquivalentTo(
+        application.DomainEvents.OfType<AttendanceRecalculationRequested>().Should().ContainSingle().Which.Should().BeEquivalentTo(
             new AttendanceRecalculationRequested([1L], Tue1, Thu3, RecalculationReason.LeaveApproved));
+        application.DomainEvents.OfType<LeaveApplicationDecided>().Should().Equal(
+            new LeaveApplicationDecided(application.PublicId, LeaveApplicationStatus.Approved));
     }
 
     [Fact]
@@ -56,12 +60,16 @@ public sealed class LeaveApplicationTests
         application.Status.Should().Be(LeaveApplicationStatus.ManagerApproved);
         application.AwaitingLevel.Should().Be(LeaveApprovalLevel.Hr);
         application.HoldsReservation.Should().BeTrue();
-        application.DomainEvents.Should().BeEmpty();
+        application.DomainEvents.OfType<AttendanceRecalculationRequested>().Should().BeEmpty();
+        application.DomainEvents.OfType<LeaveApplicationDecided>().Should().Equal(
+            new LeaveApplicationDecided(application.PublicId, LeaveApplicationStatus.ManagerApproved));
+        application.ClearDomainEvents();
 
         application.Approve(_hr, Now.AddHours(1), null).Should().BeTrue();
         application.Status.Should().Be(LeaveApplicationStatus.Approved);
         application.Approvals.Select(a => (a.ApprovalLevel, a.ApproverId)).Should().Equal((LeaveApprovalLevel.Manager, 2L), (LeaveApprovalLevel.Hr, 3L));
-        application.DomainEvents.Should().ContainSingle();
+        application.DomainEvents.OfType<AttendanceRecalculationRequested>().Should().ContainSingle();
+        application.DomainEvents.OfType<LeaveApplicationDecided>().Should().ContainSingle().Which.Status.Should().Be(LeaveApplicationStatus.Approved);
     }
 
     [Fact]
@@ -110,7 +118,7 @@ public sealed class LeaveApplicationTests
         application.Status.Should().Be(LeaveApplicationStatus.Cancelled);
         application.CancelledAtUtc.Should().Be(Now);
         application.Days.Should().OnlyContain(d => d.IsDeleted);
-        application.DomainEvents.Should().BeEmpty();
+        application.DomainEvents.OfType<AttendanceRecalculationRequested>().Should().BeEmpty("pending leave isn't on attendance yet");
     }
 
     [Fact]

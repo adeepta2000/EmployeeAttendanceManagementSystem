@@ -27,6 +27,11 @@ internal sealed class UnitOfWork(AttendanceDbContext db, IDomainEventDispatcher 
         {
             throw new DuplicateKeyException("A row with the same unique key already exists.", ex);
         }
+        catch (Exception ex) when (ex is not TransientConflictException && SqlServerDeadlockDetector.Contains(ex))
+        {
+            // EF's default strategy reports it as InvalidOperationException → DbUpdateException → SqlException 1205.
+            throw new TransientConflictException("The save was chosen as a deadlock victim and rolled back.", ex);
+        }
 
         await DispatchDomainEventsAsync(cancellationToken);
     }
@@ -44,9 +49,13 @@ internal sealed class UnitOfWork(AttendanceDbContext db, IDomainEventDispatcher 
             return;
         }
 
-        var events = raisers.SelectMany(entity => entity.DomainEvents).ToList();
+        // Outbox events were saved as OutboxMessages with the change (OutboxInterceptor); the reader handles them.
+        var events = raisers.SelectMany(entity => entity.DomainEvents).Where(e => e is not IOutboxEvent).ToList();
         raisers.ForEach(entity => entity.ClearDomainEvents());
-        await domainEvents.DispatchAsync(events, cancellationToken);
+        if (events.Count > 0)
+        {
+            await domainEvents.DispatchAsync(events, cancellationToken);
+        }
     }
 
     public void DiscardChanges() => db.ChangeTracker.Clear();

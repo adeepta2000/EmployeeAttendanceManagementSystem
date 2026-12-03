@@ -22,6 +22,86 @@ namespace Attendance.Infrastructure.Persistence.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("Attendance.Domain.Auditing.AuditLog", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("CorrelationId")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("EntityId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("EntityName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("IpAddress")
+                        .HasMaxLength(45)
+                        .HasColumnType("nvarchar(45)");
+
+                    b.Property<string>("NewValues")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("OldValues")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("TimestampUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("UserName")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TimestampUtc");
+
+                    b.HasIndex("UserId", "TimestampUtc");
+
+                    b.HasIndex("EntityName", "EntityId", "TimestampUtc");
+
+                    b.ToTable("AuditLogs", null, t =>
+                        {
+                            t.HasTrigger("TR_AuditLogs_Immutable");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+                });
+
             modelBuilder.Entity("Attendance.Domain.Capture.AttendanceRegularization", b =>
                 {
                     b.Property<long>("Id")
@@ -179,6 +259,11 @@ namespace Attendance.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("PublicId")
                         .IsUnique();
+
+                    b.HasIndex("PunchTimeLocal")
+                        .HasDatabaseName("IX_PunchLogs_PunchTimeLocal");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("PunchTimeLocal"), new[] { "EmployeeId", "PunchType" });
 
                     b.HasIndex("EmployeeId", "ExternalRef")
                         .IsUnique()
@@ -628,6 +713,8 @@ namespace Attendance.Infrastructure.Persistence.Migrations
                     b.HasIndex("Status", "FromDate")
                         .HasDatabaseName("IX_LeaveApplications_Status_FromDate");
 
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("Status", "FromDate"), new[] { "EmployeeId", "IsDeleted" });
+
                     b.HasIndex("EmployeeId", "FromDate", "ToDate")
                         .HasDatabaseName("IX_LeaveApplications_Employee_Dates");
 
@@ -682,6 +769,12 @@ namespace Attendance.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("LeaveApplicationId");
+
+                    b.HasIndex("LeaveDate")
+                        .HasDatabaseName("IX_LeaveApplicationDays_LeaveDate")
+                        .HasFilter("[IsDeleted] = 0");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("LeaveDate"), new[] { "EmployeeId", "DayPortion", "LeaveApplicationId" });
 
                     b.HasIndex("EmployeeId", "LeaveDate")
                         .IsUnique()
@@ -916,6 +1009,159 @@ namespace Attendance.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_LeaveTypes_DaysPerApplication", "[MinDaysPerApplication] IS NULL OR [MaxDaysPerApplication] IS NULL OR [MinDaysPerApplication] <= [MaxDaysPerApplication]");
                         });
+                });
+
+            modelBuilder.Entity("Attendance.Domain.Notifications.Notification", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("EmailAttempts")
+                        .HasColumnType("int");
+
+                    b.Property<string>("EmailError")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime?>("EmailNextAttemptAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("EmailSentAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte>("EmailStatus")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint")
+                        .HasDefaultValue((byte)1);
+
+                    b.Property<bool>("IsRead")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("LinkUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("ReadAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<byte>("Type")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<long>("UserId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmailNextAttemptAtUtc")
+                        .HasDatabaseName("IX_Notifications_EmailQueue")
+                        .HasFilter("[EmailStatus] = 2");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "IsRead", "CreatedAtUtc");
+
+                    b.ToTable("Notifications", (string)null);
+                });
+
+            modelBuilder.Entity("Attendance.Domain.Notifications.OutboxMessage", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CorrelationId")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime>("NextAttemptAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("OccurredAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("ProcessedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte>("Status")
+                        .IsConcurrencyToken()
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NextAttemptAtUtc", "Id")
+                        .HasDatabaseName("IX_OutboxMessages_Queue")
+                        .HasFilter("[Status] = 1");
+
+                    b.ToTable("OutboxMessages", (string)null);
                 });
 
             modelBuilder.Entity("Attendance.Domain.Organization.Department", b =>
@@ -1411,6 +1657,8 @@ namespace Attendance.Infrastructure.Persistence.Migrations
                     b.HasIndex("AttendanceDate", "Status")
                         .HasDatabaseName("IX_OvertimeRecords_Date_Status");
 
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("AttendanceDate", "Status"), new[] { "EmployeeId", "ExceedsDailyCap", "ExceedsMonthlyCap", "CapOverriddenAtUtc", "IsDeleted" });
+
                     b.HasIndex("EmployeeId", "AttendanceDate")
                         .IsUnique()
                         .HasDatabaseName("UX_OvertimeRecords_Employee_Date");
@@ -1513,6 +1761,79 @@ namespace Attendance.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Attendance.Domain.Periods.AttendancePeriod", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime?>("LockedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<long?>("LockedById")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Month")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("Status")
+                        .IsConcurrencyToken()
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("UnlockReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("UnlockedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<long?>("UnlockedById")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LockedById");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique();
+
+                    b.HasIndex("UnlockedById");
+
+                    b.HasIndex("Year", "Month")
+                        .IsUnique()
+                        .HasDatabaseName("UX_AttendancePeriods_Year_Month");
+
+                    b.ToTable("AttendancePeriods", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_AttendancePeriods_Locked", "[Status] <> 3 OR ([LockedById] IS NOT NULL AND [LockedAtUtc] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_AttendancePeriods_Month", "[Month] BETWEEN 1 AND 12");
+                        });
+                });
+
             modelBuilder.Entity("Attendance.Domain.Processing.AttendanceDaily", b =>
                 {
                     b.Property<long>("Id")
@@ -1607,6 +1928,8 @@ namespace Attendance.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("AttendanceDate", "Status")
                         .HasDatabaseName("IX_AttendanceDaily_Date_Status");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("AttendanceDate", "Status"), new[] { "EmployeeId", "LateInMinutes", "HasAnomaly", "IsDeleted" });
 
                     b.HasIndex("EmployeeId", "AttendanceDate")
                         .IsUnique()
@@ -1729,6 +2052,96 @@ namespace Attendance.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_ProcessingRuns_Range", "[ToDate] >= [FromDate]");
                         });
+                });
+
+            modelBuilder.Entity("Attendance.Domain.Reporting.ReportExport", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Failure")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("FileName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("FilePath")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<long?>("FileSizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("FinishedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte>("Format")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("JobId")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Parameters")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("Report")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime>("RequestedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<long>("RequestedByUserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("RowCount")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ScopeEmployeeIds")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("StartedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique();
+
+                    b.HasIndex("RequestedByUserId", "RequestedAtUtc");
+
+                    b.ToTable("ReportExports", (string)null);
                 });
 
             modelBuilder.Entity("Attendance.Domain.Scheduling.EmployeeShiftRoster", b =>
@@ -2232,6 +2645,17 @@ namespace Attendance.Infrastructure.Persistence.Migrations
                     b.Navigation("LeaveType");
                 });
 
+            modelBuilder.Entity("Attendance.Domain.Notifications.Notification", b =>
+                {
+                    b.HasOne("Attendance.Domain.Identity.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Attendance.Domain.Organization.Department", b =>
                 {
                     b.HasOne("Attendance.Domain.Organization.Employee", "HeadEmployee")
@@ -2374,6 +2798,23 @@ namespace Attendance.Infrastructure.Persistence.Migrations
                     b.Navigation("Department");
                 });
 
+            modelBuilder.Entity("Attendance.Domain.Periods.AttendancePeriod", b =>
+                {
+                    b.HasOne("Attendance.Domain.Identity.User", "LockedBy")
+                        .WithMany()
+                        .HasForeignKey("LockedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Attendance.Domain.Identity.User", "UnlockedBy")
+                        .WithMany()
+                        .HasForeignKey("UnlockedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("LockedBy");
+
+                    b.Navigation("UnlockedBy");
+                });
+
             modelBuilder.Entity("Attendance.Domain.Processing.AttendanceDaily", b =>
                 {
                     b.HasOne("Attendance.Domain.Organization.Employee", "Employee")
@@ -2420,6 +2861,17 @@ namespace Attendance.Infrastructure.Persistence.Migrations
                     b.Navigation("Department");
 
                     b.Navigation("Employee");
+
+                    b.Navigation("RequestedByUser");
+                });
+
+            modelBuilder.Entity("Attendance.Domain.Reporting.ReportExport", b =>
+                {
+                    b.HasOne("Attendance.Domain.Identity.User", "RequestedByUser")
+                        .WithMany()
+                        .HasForeignKey("RequestedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.Navigation("RequestedByUser");
                 });

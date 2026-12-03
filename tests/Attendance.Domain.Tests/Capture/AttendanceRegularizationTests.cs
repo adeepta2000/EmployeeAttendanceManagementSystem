@@ -1,4 +1,5 @@
 using Attendance.Domain.Capture;
+using Attendance.Domain.Notifications;
 using Attendance.Domain.Organization;
 using Attendance.Domain.Processing;
 using FluentAssertions;
@@ -34,7 +35,8 @@ public sealed class AttendanceRegularizationTests
         request.Reason.Should().Be("Forgot to punch in");
         request.ApproverId.Should().BeNull();
         request.AppliedToAttendance.Should().BeFalse();
-        request.DomainEvents.Should().BeEmpty();
+        request.DomainEvents.Should().ContainSingle("FR-11.2: the approvers hear of it, nothing is recalculated")
+            .Which.Should().Be(new RegularizationRaised(request.PublicId));
     }
 
     [Theory]
@@ -83,6 +85,7 @@ public sealed class AttendanceRegularizationTests
     public void Approval_records_the_approver_and_asks_for_the_date_to_be_processed_again()
     {
         var request = Raise();
+        request.ClearDomainEvents();
 
         request.Approve(Nusrat, NowUtc, "  Seen on CCTV  ");
 
@@ -101,6 +104,7 @@ public sealed class AttendanceRegularizationTests
     public void Rejection_says_why_and_changes_nothing_else()
     {
         var request = Raise();
+        request.ClearDomainEvents();
         var withoutComment = () => request.Reject(Nusrat, NowUtc, " ");
 
         withoutComment.Should().Throw<ArgumentException>();

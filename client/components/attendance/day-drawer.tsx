@@ -22,7 +22,9 @@ import { RegularizationStatusBadge } from "./regularization-status"
 /**
  * The day drawer (§4.4): raw punches, the applied shift and the calculated values of one employee-date,
  * opened over the calendar or register so the user keeps their place. `ownRecord` offers "Request a
- * correction", which only the employee themselves can raise (FR-3.5).
+ * correction", which only the employee themselves can raise (FR-3.5). With `onRequestCorrection` the
+ * correction form opens over the screen instead of linking to My requests (the muster roll, where leaving
+ * the grid would lose the user's place); `explainOthers` then says why someone else's day has no action.
  */
 export function DayDrawer({
   employeeId,
@@ -30,12 +32,19 @@ export function DayDrawer({
   onClose,
   ownRecord,
   today,
+  onRequestCorrection,
+  explainOthers = false,
+  onCloseAutoFocus,
 }: {
   employeeId: string | undefined
   date: string | undefined
   onClose: () => void
   ownRecord: boolean
   today: string
+  onRequestCorrection?: (date: string) => void
+  explainOthers?: boolean
+  /** Where focus goes when the drawer closes; by default Radix's choice (the page). */
+  onCloseAutoFocus?: (event: Event) => void
 }) {
   const t = useTranslations("attendance.day")
   const day = useAttendanceDay(employeeId, date)
@@ -44,7 +53,7 @@ export function DayDrawer({
 
   return (
     <Sheet open={open} onOpenChange={(next) => !next && onClose()}>
-      <SheetContent closeLabel={t("close")} aria-describedby={undefined}>
+      <SheetContent closeLabel={t("close")} aria-describedby={undefined} onCloseAutoFocus={onCloseAutoFocus}>
         <SheetHeader>
           <SheetTitle>{date ? format(parseISO(date), "EEEE, d MMMM yyyy") : ""}</SheetTitle>
           <SheetDescription>
@@ -64,12 +73,30 @@ export function DayDrawer({
         </SheetBody>
         {ownRecord && day.data && canRequest(day.data, today) && (
           <SheetFooter>
-            <Button asChild>
-              <Link href={`/attendance/requests?new=${day.data.date}`}>
+            {onRequestCorrection ? (
+              <Button onClick={() => onRequestCorrection(day.data.date)}>
                 <FilePenLineIcon aria-hidden="true" />
-                {t("requestCorrection")}
-              </Link>
+                {t("addRegularization")}
+              </Button>
+            ) : (
+              <Button asChild>
+                <Link href={`/attendance/requests?new=${day.data.date}`}>
+                  <FilePenLineIcon aria-hidden="true" />
+                  {t("requestCorrection")}
+                </Link>
+              </Button>
+            )}
+          </SheetFooter>
+        )}
+        {!ownRecord && explainOthers && day.data && day.data.isEmployed && (
+          <SheetFooter className="block">
+            <Button disabled aria-describedby="day-drawer-correction-hint">
+              <FilePenLineIcon aria-hidden="true" />
+              {t("addRegularization")}
             </Button>
+            <p id="day-drawer-correction-hint" className="mt-1 text-13 text-ink-muted">
+              {t("othersCorrection", { name: day.data.employee.fullName })}
+            </p>
           </SheetFooter>
         )}
       </SheetContent>

@@ -1,4 +1,5 @@
 using Attendance.Domain.Common;
+using Attendance.Domain.Notifications;
 using Attendance.Domain.Overtime;
 using Attendance.Domain.Processing;
 using Attendance.Domain.Scheduling;
@@ -261,6 +262,22 @@ public sealed class OvertimeRecordTests
     public void A_day_without_a_monthly_cap_is_never_flagged()
     {
         OvertimeMonthlyCap.FindExceeding([new(Date, 5000, null)]).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void The_manager_hears_of_a_record_once_while_it_waits_and_again_when_reprocessing_reopens_it_FR_11_2()
+    {
+        var record = Record(Outcome(120));
+        record.DomainEvents.Should().ContainSingle().Which.Should().Be(new OvertimeAwaitingApproval(record.PublicId));
+        record.ClearDomainEvents();
+
+        record.Apply(Outcome(150)).Should().BeTrue();
+        record.DomainEvents.Should().BeEmpty("still pending: the manager was already told");
+
+        record.Approve(Manager, Now, null);
+        record.Apply(Outcome(180)).Should().BeTrue();
+        record.Status.Should().Be(OvertimeRecordStatus.Pending);
+        record.DomainEvents.Should().ContainSingle("the decision was reset, so it waits again");
     }
 
     // ---- Helpers ----------------------------------------------------------------------------------------

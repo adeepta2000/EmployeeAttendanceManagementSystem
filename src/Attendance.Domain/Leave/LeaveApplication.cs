@@ -1,4 +1,5 @@
 using Attendance.Domain.Common;
+using Attendance.Domain.Notifications;
 using Attendance.Domain.Organization;
 using Attendance.Domain.Processing;
 
@@ -178,6 +179,7 @@ public sealed class LeaveApplication : BaseEntity, IHasPublicId, ISoftDeletable,
             AppliedAtUtc = appliedAtUtc,
         };
         application._days.AddRange(count.Days.Select(d => new LeaveApplicationDay(application, d.Date, d.Portion)));
+        application._domainEvents.Add(new LeaveApplicationSubmitted(application.PublicId));
         return application;
     }
 
@@ -200,6 +202,7 @@ public sealed class LeaveApplication : BaseEntity, IHasPublicId, ISoftDeletable,
         var level = Decide(approver, nowUtc, comment, LeaveApprovalDecision.Approved);
         var isFinal = level == LeaveApprovalLevel.Hr || !RequiresHrApproval;
         Status = isFinal ? LeaveApplicationStatus.Approved : LeaveApplicationStatus.ManagerApproved;
+        _domainEvents.Add(new LeaveApplicationDecided(PublicId, Status));
 
         if (isFinal)
         {
@@ -218,6 +221,7 @@ public sealed class LeaveApplication : BaseEntity, IHasPublicId, ISoftDeletable,
         Decide(approver, nowUtc, comment, LeaveApprovalDecision.Rejected);
         Status = LeaveApplicationStatus.Rejected;
         ReleaseDays();
+        _domainEvents.Add(new LeaveApplicationDecided(PublicId, Status));
     }
 
     /// <summary>

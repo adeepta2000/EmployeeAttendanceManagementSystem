@@ -36,6 +36,10 @@ internal sealed class AttendanceDailyConfiguration : IEntityTypeConfiguration<At
             .IsUnique()
             .HasDatabaseName(EmployeeDateIndex);
 
-        builder.HasIndex(d => new { d.AttendanceDate, d.Status }).HasDatabaseName(DateStatusIndex);
+        // Covering for the dashboards' grouped counts by date and status (spec §4.4 HR dashboard), so a 30-day company
+        // trend reads this index alone.
+        builder.HasIndex(d => new { d.AttendanceDate, d.Status })
+            .IncludeProperties(d => new { d.EmployeeId, d.LateInMinutes, d.HasAnomaly, d.IsDeleted })
+            .HasDatabaseName(DateStatusIndex);
     }
 }

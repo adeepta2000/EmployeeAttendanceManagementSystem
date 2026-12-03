@@ -1,9 +1,13 @@
+using Attendance.Domain.Auditing;
 using Attendance.Domain.Capture;
 using Attendance.Domain.Identity;
 using Attendance.Domain.Leave;
+using Attendance.Domain.Notifications;
 using Attendance.Domain.Organization;
 using Attendance.Domain.Overtime;
+using Attendance.Domain.Periods;
 using Attendance.Domain.Processing;
+using Attendance.Domain.Reporting;
 using Attendance.Domain.Scheduling;
 using Microsoft.EntityFrameworkCore;
 
@@ -75,6 +79,17 @@ public class AttendanceDbContext(DbContextOptions<AttendanceDbContext> options) 
     public DbSet<OvertimeAuthorization> OvertimeAuthorizations => Set<OvertimeAuthorization>();
 
     public DbSet<OvertimeRecord> OvertimeRecords => Set<OvertimeRecord>();
+
+    // Period lock, audit, notifications and report exports (FR-9.7, FR-10, FR-11, FR-12)
+    public DbSet<AttendancePeriod> AttendancePeriods => Set<AttendancePeriod>();
+
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+
+    public DbSet<Notification> Notifications => Set<Notification>();
+
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+
+    public DbSet<ReportExport> ReportExports => Set<ReportExport>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

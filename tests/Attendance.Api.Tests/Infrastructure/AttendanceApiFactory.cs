@@ -1,6 +1,7 @@
 using Attendance.Application.Common.Events;
 using Attendance.Application.Common.Interfaces;
 using Attendance.Application.Identity.Abstractions;
+using Attendance.Application.Notifications.Outbox;
 using Attendance.Domain.Identity;
 using Attendance.Domain.Organization;
 using Attendance.Domain.Processing;
@@ -26,6 +27,9 @@ public class AttendanceApiFactory : WebApplicationFactory<Program>, IAsyncLifeti
     /// <summary>The client address that links in emails point at.</summary>
     public const string ClientBaseUrl = "https://attendance.nordwin.example";
 
+    /// <summary>Exports of more rows than this run as a background job in the tests.</summary>
+    public const int ReportBackgroundRowThreshold = 50;
+
     private static int _lastClientIp;
     private static int _lastCode;
 
@@ -36,11 +40,22 @@ public class AttendanceApiFactory : WebApplicationFactory<Program>, IAsyncLifeti
     /// <summary>Every email the app sent, instead of delivering it.</summary>
     public CapturingEmailSender Emails { get; } = new();
 
+    /// <summary>Every notification email (FR-11.1) the outbox reader sent, instead of delivering it.</summary>
+    public CapturingNotificationSender NotificationEmails { get; } = new();
+
     /// <summary>Every attendance recalculation the app requested.</summary>
     public CapturingRecalculationHandler Recalculations { get; } = new();
 
-    /// <summary>The locked attendance months (FR-10.1); none until a test locks one.</summary>
-    public TestPeriodLocks PeriodLocks { get; } = new();
+    /// <summary>Deadlock-like save failures a test can arm; none until one does.</summary>
+    public TransientFaults TransientFaults { get; } = new();
+
+    /// <summary>Locks attendance months (FR-10.1) in the database; none is locked until a test locks one.</summary>
+    public TestPeriodLocks PeriodLocks { get; }
+
+    public AttendanceApiFactory()
+    {
+        PeriodLocks = new TestPeriodLocks(this);
+    }
 
     /// <summary>Where uploaded attachments go: a folder of this run's own, removed afterwards.</summary>
     public string UploadDirectory { get; } = Path.Combine(Path.GetTempPath(), "nordwin-attendance-tests", Guid.NewGuid().ToString("N"));
@@ -71,6 +86,8 @@ public class AttendanceApiFactory : WebApplicationFactory<Program>, IAsyncLifeti
         // No Hangfire server: processing requests run on the in-memory background queue (DrainBackgroundWorkAsync).
         builder.UseSetting("Jobs:Enabled", "false");
         builder.UseSetting("Storage:RootDirectory", UploadDirectory);
+        // Small, so a test can make an export big enough for the background path (FR-9.7) with a few employee-days.
+        builder.UseSetting("Reports:BackgroundRowThreshold", ReportBackgroundRowThreshold.ToString(System.Globalization.CultureInfo.InvariantCulture));
         ConfigureSettings(builder);
 
         builder.ConfigureTestServices(services =>
@@ -79,9 +96,17 @@ public class AttendanceApiFactory : WebApplicationFactory<Program>, IAsyncLifeti
             services.AddControllers().AddApplicationPart(typeof(ProbeController).Assembly);
             services.RemoveAll<IEmailSender>();
             services.AddSingleton<IEmailSender>(Emails);
+            services.RemoveAll<INotificationSender>();
+            services.AddSingleton<INotificationSender>(NotificationEmails);
             services.AddSingleton<IDomainEventHandler<AttendanceRecalculationRequested>>(Recalculations);
-            services.RemoveAll<IAttendancePeriodLocks>();
-            services.AddSingleton<IAttendancePeriodLocks>(PeriodLocks);
+
+            // The app's own unit of work, behind one that can fail like a deadlock victim (TransientFaults).
+            var unitOfWork = services.Single(d => d.ServiceType == typeof(IUnitOfWork));
+            services.Remove(unitOfWork);
+            services.AddScoped<IUnitOfWork>(provider => new FaultInjectingUnitOfWork(
+                (IUnitOfWork)ActivatorUtilities.CreateInstance(provider, unitOfWork.ImplementationType!),
+                provider.GetRequiredService<AttendanceDbContext>(),
+                TransientFaults));
         });
     }
 
@@ -234,6 +259,17 @@ public class AttendanceApiFactory : WebApplicationFactory<Program>, IAsyncLifeti
             })
             .Should().BeTrue();
         await done.Task.WaitAsync(TimeSpan.FromSeconds(30), Ct);
+    }
+
+    /// <summary>
+    /// Delivers the notification outbox (FR-11) the way the Hangfire reader does: lets the background queue finish
+    /// (a save that wrote outbox messages queues a reader run there), then runs the reader once more in a scope of its own.
+    /// </summary>
+    public async Task<NotificationDispatchSummary> DeliverNotificationsAsync()
+    {
+        await DrainBackgroundWorkAsync();
+        await using var scope = Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<NotificationDispatcher>().DispatchAsync(Ct);
     }
 
     /// <summary>Reads the database directly, in its own scope, to check what the API stored.</summary>

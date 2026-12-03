@@ -29,7 +29,7 @@ public sealed record PreviewAttendanceProcessingQuery(
 /// <param name="EmployeeDays">Employee-dates that will be calculated.</param>
 /// <param name="OutsideEmploymentDays">Employee-dates skipped because the employee had not joined yet or had left.</param>
 /// <param name="AlreadyProcessed">Of the dates in range, how many already have a processed row; only changed values are rewritten.</param>
-/// <param name="LockedDates">Dates in a locked period, which are skipped (FR-10.1). Period locking arrives with the period-lock module; until then none is locked.</param>
+/// <param name="LockedDates">Dates in a locked month (FR-10.1): a run over them is refused until HR unlocks the month.</param>
 /// <param name="IncludesToday">Today's days stay Pending until their punch window closes.</param>
 public sealed record AttendanceProcessingPreviewDto(
     DateOnly FromDate,
@@ -113,6 +113,7 @@ internal sealed class ListProcessingRunsQueryValidator : AbstractValidator<ListP
 internal sealed class PreviewAttendanceProcessingQueryHandler(
     ProcessingTargetResolver targets,
     IAttendanceProcessingRepository repository,
+    IAttendancePeriodLocks periodLocks,
     TimeProvider timeProvider)
     : IQueryHandler<PreviewAttendanceProcessingQuery, Result<AttendanceProcessingPreviewDto>>
 {
@@ -147,7 +148,7 @@ internal sealed class PreviewAttendanceProcessingQueryHandler(
             employeeDays,
             (employees.Count * dates) - employeeDays,
             processed,
-            LockedDates: [],
+            LockedDates: await periodLocks.FindLockedDatesAsync(query.FromDate, query.ToDate, cancellationToken),
             IncludesToday: query.ToDate == today);
     }
 }

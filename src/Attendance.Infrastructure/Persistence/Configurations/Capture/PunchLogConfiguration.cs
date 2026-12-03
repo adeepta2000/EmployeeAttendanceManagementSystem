@@ -43,5 +43,12 @@ internal sealed class PunchLogConfiguration : IEntityTypeConfiguration<PunchLog>
             .IsUnique()
             .HasFilter("[ExternalRef] IS NOT NULL")
             .HasDatabaseName(ExternalRefIndex);
+
+        // The dashboards' "today" across the company: every punch in a time range without a per-employee seek.
+        builder.HasIndex(p => p.PunchTimeLocal)
+            .IncludeProperties(p => new { p.EmployeeId, p.PunchType })
+            .HasDatabaseName(TimeIndex);
     }
+
+    public const string TimeIndex = "IX_PunchLogs_PunchTimeLocal";
 }

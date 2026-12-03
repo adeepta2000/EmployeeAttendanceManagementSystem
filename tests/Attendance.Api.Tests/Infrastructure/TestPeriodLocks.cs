@@ -1,31 +1,76 @@
-using System.Collections.Concurrent;
-using Attendance.Application.Common.Interfaces;
+using Attendance.Domain.Periods;
+using Attendance.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Attendance.Api.Tests.Infrastructure;
 
 /// <summary>
-/// Stands in for the period-lock module (FR-10.1), which isn't built yet: a test locks a month of its own and
-/// checks that leave can't touch it (BR-08). Tests share the app, so lock a month no other test uses.
+/// Locks and unlocks attendance months (FR-10.1) straight in the <c>AttendancePeriods</c> table, so a test can lock a
+/// month the API wouldn't (one that hasn't ended yet) and the app's real lock checks see it. Tests share the
+/// database, so lock a month no other test uses, and unlock it in a <c>finally</c>.
 /// </summary>
-public sealed class TestPeriodLocks : IAttendancePeriodLocks
+public sealed class TestPeriodLocks(AttendanceApiFactory api)
 {
-    private readonly ConcurrentDictionary<(int Year, int Month), bool> _locked = new();
+    private readonly SemaphoreSlim _userGate = new(1, 1);
+    private TestUser? _lockUser;
 
-    public void Lock(int year, int month) => _locked[(year, month)] = true;
-
-    public void Unlock(int year, int month) => _locked.TryRemove((year, month), out _);
-
-    public Task<IReadOnlyList<DateOnly>> FindLockedDatesAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    public async Task LockAsync(int year, int month)
     {
-        var dates = new List<DateOnly>();
-        for (var date = from; date <= to; date = date.AddDays(1))
+        var userId = await LockUserIdAsync();
+        await WithDbAsync(async db =>
         {
-            if (_locked.ContainsKey((date.Year, date.Month)))
+            var now = DateTime.UtcNow;
+            // "today" after the month's end, so a future month passes the "has it ended" rule.
+            var afterTheMonth = new DateOnly(year, month, 1).AddMonths(1);
+            var period = await db.AttendancePeriods.SingleOrDefaultAsync(p => p.Year == year && p.Month == month, Ct);
+            if (period is null)
             {
-                dates.Add(date);
+                db.AttendancePeriods.Add(AttendancePeriod.Lock(year, month, userId, now, afterTheMonth));
             }
-        }
+            else if (!period.IsLocked)
+            {
+                period.Lock(userId, now, afterTheMonth);
+            }
 
-        return Task.FromResult<IReadOnlyList<DateOnly>>(dates);
+            await db.SaveChangesAsync(Ct);
+        });
+    }
+
+    public async Task UnlockAsync(int year, int month)
+    {
+        var userId = await LockUserIdAsync();
+        await WithDbAsync(async db =>
+        {
+            var period = await db.AttendancePeriods.SingleOrDefaultAsync(p => p.Year == year && p.Month == month, Ct);
+            if (period is { IsLocked: true })
+            {
+                period.Unlock(userId, DateTime.UtcNow, "Test finished");
+                await db.SaveChangesAsync(Ct);
+            }
+        });
+    }
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private async Task WithDbAsync(Func<AttendanceDbContext, Task> work)
+    {
+        await using var scope = api.Services.CreateAsyncScope();
+        await work(scope.ServiceProvider.GetRequiredService<AttendanceDbContext>());
+    }
+
+    private async Task<long> LockUserIdAsync()
+    {
+        await _userGate.WaitAsync(Ct);
+        try
+        {
+            _lockUser ??= await api.CreateUserAsync();
+            var publicId = _lockUser.PublicId;
+            return await api.QueryDbAsync(db => db.Users.Where(u => u.PublicId == publicId).Select(u => u.Id).SingleAsync(Ct));
+        }
+        finally
+        {
+            _userGate.Release();
+        }
     }
 }

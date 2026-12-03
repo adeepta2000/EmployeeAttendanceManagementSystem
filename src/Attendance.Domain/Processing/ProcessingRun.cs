@@ -1,5 +1,6 @@
 using Attendance.Domain.Common;
 using Attendance.Domain.Identity;
+using Attendance.Domain.Notifications;
 using Attendance.Domain.Organization;
 
 namespace Attendance.Domain.Processing;
@@ -13,9 +14,11 @@ namespace Attendance.Domain.Processing;
 /// A log, written only by the run's own job, so it has no soft delete (like <c>ImportBatches</c>, §3.2).
 /// A retried job starts the run again from zero; processing is idempotent (FR-4.5), so that is safe.
 /// </remarks>
-public sealed class ProcessingRun : BaseEntity, IHasPublicId
+public sealed class ProcessingRun : BaseEntity, IHasPublicId, IHasDomainEvents
 {
     public const int JobIdMaxLength = 100;
+
+    private readonly List<IDomainEvent> _domainEvents = [];
 
     // For EF Core and Queue.
     private ProcessingRun()
@@ -23,6 +26,9 @@ public sealed class ProcessingRun : BaseEntity, IHasPublicId
     }
 
     public Guid PublicId { get; private set; } = Guid.NewGuid();
+
+    /// <summary><see cref="ProcessingRunFinished"/> on success or failure (FR-11.2).</summary>
+    public IReadOnlyCollection<IDomainEvent> DomainEvents => _domainEvents;
 
     public DateOnly FromDate { get; private set; }
 
@@ -148,6 +154,7 @@ public sealed class ProcessingRun : BaseEntity, IHasPublicId
         Record(counts);
         Status = ProcessingRunStatus.Succeeded;
         FinishedAtUtc = finishedAtUtc;
+        _domainEvents.Add(new ProcessingRunFinished(PublicId));
     }
 
     /// <summary>The job threw. Its retry, if any, calls <see cref="Start"/> again.</summary>
@@ -156,7 +163,10 @@ public sealed class ProcessingRun : BaseEntity, IHasPublicId
         RequireUtc(failedAtUtc);
         Status = ProcessingRunStatus.Failed;
         FinishedAtUtc = failedAtUtc;
+        _domainEvents.Add(new ProcessingRunFinished(PublicId));
     }
+
+    public void ClearDomainEvents() => _domainEvents.Clear();
 
     private void Record(AttendanceProcessingCounts counts)
     {

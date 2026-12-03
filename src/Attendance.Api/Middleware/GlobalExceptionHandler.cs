@@ -1,6 +1,7 @@
 using System.Data.Common;
 using System.Text.Json;
 using Attendance.Application.Common.Exceptions;
+using Attendance.Application.Common.Interfaces;
 using FluentValidation;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
@@ -14,6 +15,7 @@ namespace Attendance.Api.Middleware;
 internal sealed class GlobalExceptionHandler(
     IProblemDetailsService problemDetailsService,
     IHostEnvironment environment,
+    IDeadlockDetector deadlocks,
     ILogger<GlobalExceptionHandler> logger)
     : IExceptionHandler
 {
@@ -48,6 +50,12 @@ internal sealed class GlobalExceptionHandler(
                 Status = StatusCodes.Status409Conflict,
                 Title = "Conflict",
                 Detail = "The data was changed by another request. Try again.",
+            },
+            _ when deadlocks.IsDeadlock(exception) => new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Title = "Conflict",
+                Detail = "Another request was changing the same data at the same moment. Try again.",
             },
             DuplicateKeyException => new ProblemDetails
             {

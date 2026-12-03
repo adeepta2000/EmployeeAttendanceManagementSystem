@@ -6,6 +6,7 @@ using Attendance.Application.Common.Interfaces;
 using Attendance.Application.Common.Messaging;
 using Attendance.Application.Common.Security;
 using Attendance.Application.Organization;
+using Attendance.Application.Periods;
 using Attendance.Domain.Capture;
 using Attendance.Domain.Common;
 using Attendance.Domain.Organization;
@@ -19,6 +20,7 @@ namespace Attendance.Application.Capture.PunchImport;
 internal sealed class ImportPunchesCommandHandler(
     IPunchLogRepository punches,
     EmployeeScopeResolver scopes,
+    IAttendancePeriodLocks periodLocks,
     IUnitOfWork unitOfWork,
     IDomainEventDispatcher domainEvents,
     TimeProvider timeProvider,
@@ -100,6 +102,8 @@ internal sealed class ImportPunchesCommandHandler(
             accepted.Add((row, employee));
         }
 
+        accepted = await RefuseLockedAsync(accepted, errors, cancellationToken);
+
         var (imported, duplicates) = await StoreAsync(accepted, command.IpAddress, cancellationToken);
 
         var failed = errors.Select(e => e.RowNumber).Distinct().Count();
@@ -115,6 +119,42 @@ internal sealed class ImportPunchesCommandHandler(
             duplicates,
             failed,
             [.. errors.OrderBy(e => e.RowNumber)]);
+    }
+
+    /// <summary>
+    /// FR-10.1: a punch dated in a locked month is a row error, like any other refused row; the rest still import.
+    /// A punch in the first hours of a month may belong to the night shift that started on the last day of the
+    /// month before (BR-12): processing skips locked dates, so it can't change that day either.
+    /// </summary>
+    private async Task<List<(ParsedRow Row, PunchImportEmployee Employee)>> RefuseLockedAsync(
+        List<(ParsedRow Row, PunchImportEmployee Employee)> accepted, List<PunchImportError> errors, CancellationToken cancellationToken)
+    {
+        if (accepted.Count == 0)
+        {
+            return accepted;
+        }
+
+        var dates = accepted.Select(a => DateOnly.FromDateTime(BusinessTime.ToLocal(a.Row.PunchTimeUtc))).ToList();
+        var locked = (await periodLocks.FindLockedDatesAsync(dates.Min(), dates.Max(), cancellationToken)).ToHashSet();
+        if (locked.Count == 0)
+        {
+            return accepted;
+        }
+
+        var open = new List<(ParsedRow Row, PunchImportEmployee Employee)>(accepted.Count);
+        for (var i = 0; i < accepted.Count; i++)
+        {
+            if (locked.Contains(dates[i]))
+            {
+                errors.Add(accepted[i].Row.Error(Columns.PunchTime, PeriodErrors.Locked([dates[i]], "an imported punch").Message));
+            }
+            else
+            {
+                open.Add(accepted[i]);
+            }
+        }
+
+        return open;
     }
 
     /// <summary>Stores the punches not already stored; returns those it stored and how many were duplicates.</summary>

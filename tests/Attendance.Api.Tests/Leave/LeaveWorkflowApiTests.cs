@@ -217,8 +217,8 @@ public sealed class LeaveWorkflowApiTests(AttendanceApiFactory api)
         var april = await team.Employee.ApplyAsync(team.LeaveType, new DateOnly(2039, 4, 4), new DateOnly(2039, 4, 4));
         (await team.Manager.PostAsync($"/api/leave-applications/{april.PublicId}/approve")).StatusCode.Should().Be(HttpStatusCode.OK);
 
-        api.PeriodLocks.Lock(2039, 3);
-        api.PeriodLocks.Lock(2039, 4);
+        await api.PeriodLocks.LockAsync(2039, 3);
+        await api.PeriodLocks.LockAsync(2039, 4);
         try
         {
             (await (await team.Manager.PostAsync($"/api/leave-applications/{march.PublicId}/approve")).ReadProblemCodeAsync(HttpStatusCode.Conflict))
@@ -231,8 +231,8 @@ public sealed class LeaveWorkflowApiTests(AttendanceApiFactory api)
         }
         finally
         {
-            api.PeriodLocks.Unlock(2039, 3);
-            api.PeriodLocks.Unlock(2039, 4);
+            await api.PeriodLocks.UnlockAsync(2039, 3);
+            await api.PeriodLocks.UnlockAsync(2039, 4);
         }
     }
 }

@@ -41,6 +41,11 @@ public sealed class HangfireJobsTests(HangfireApiFactory api) : IClassFixture<Ha
         nightly.TimeZoneId.Should().Be(BusinessTime.Zone.Id);
         nightly.Job.Type.Should().Be<AttendanceProcessingJob>();
         nightly.Job.Method.Name.Should().Be(nameof(AttendanceProcessingJob.RunNightlyAsync));
+
+        // FR-11: the notification outbox's reader runs every minute.
+        var outbox = connection.GetRecurringJobs([NotificationOutboxJob.RecurringJobId]).Should().ContainSingle().Subject;
+        outbox.Cron.Should().Be(Cron.Minutely());
+        outbox.Job.Type.Should().Be<NotificationOutboxJob>();
     }
 
     [Fact]

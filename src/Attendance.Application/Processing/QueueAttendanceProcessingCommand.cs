@@ -1,6 +1,7 @@
 using Attendance.Application.Common.Interfaces;
 using Attendance.Application.Common.Messaging;
 using Attendance.Application.Common.Security;
+using Attendance.Application.Periods;
 using Attendance.Application.Processing.Abstractions;
 using Attendance.Application.Scheduling;
 using Attendance.Domain.Common;
@@ -13,7 +14,8 @@ namespace Attendance.Application.Processing;
 /// <summary>
 /// HR runs processing by hand for any date range up to today (FR-4.4), for the whole company, a department or
 /// chosen employees, all inside the caller's scope (FR-8.3). The run is queued as a background job; this
-/// returns as soon as it is queued.
+/// returns as soon as it is queued. A range touching a locked month is refused (FR-10.1): the run would have to
+/// skip those dates, and HR asked for them. The job itself skips locked dates too, for runs queued otherwise.
 /// </summary>
 /// <param name="DepartmentId">PublicId of a department: only its employees, active or not.</param>
 /// <param name="EmployeeIds">PublicIds of the employees to process, active or not; at most <see cref="MaxEmployees"/>.</param>
@@ -120,6 +122,7 @@ internal sealed class QueueAttendanceProcessingCommandHandler(
     ProcessingTargetResolver targets,
     IProcessingRunRepository runs,
     IAttendanceProcessingQueue queue,
+    IAttendancePeriodLocks periodLocks,
     IUserContextService userContext,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider)
@@ -132,6 +135,11 @@ internal sealed class QueueAttendanceProcessingCommandHandler(
         if (command.ToDate > BusinessTime.Today(nowUtc))
         {
             return ProcessingErrors.FutureDates;
+        }
+
+        if (await periodLocks.CheckUnlockedAsync(command.FromDate, command.ToDate, "processing", cancellationToken) is { } locked)
+        {
+            return locked;
         }
 
         var resolved = await targets.ResolveAsync(command.DepartmentId, command.EmployeeIds, cancellationToken);

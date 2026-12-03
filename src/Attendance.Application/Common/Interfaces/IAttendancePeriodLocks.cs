@@ -5,8 +5,8 @@ namespace Attendance.Application.Common.Interfaces;
 /// leave or OT change may affect it (BR-08 for leave).
 /// </summary>
 /// <remarks>
-/// The period-lock module (AttendancePeriods, Phase 6) isn't built yet, so the registered implementation
-/// reports no locked date. The leave module already asks, so locking needs no change there.
+/// Backed by AttendancePeriods. Every handler that changes attendance data asks it before saving, through
+/// <c>PeriodLockGuard.CheckUnlockedAsync</c> (or a module error of its own, as leave and OT decisions have).
 /// </remarks>
 public interface IAttendancePeriodLocks
 {

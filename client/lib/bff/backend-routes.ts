@@ -40,6 +40,22 @@ import {
   updateOvertimeAuthorizationSchema,
 } from "@/lib/schemas/overtime"
 import {
+  absenteeismExportSchema,
+  absenteeismReportQuerySchema,
+  dailyRegisterExportSchema,
+  dailyRegisterReportQuerySchema,
+  lateEarlyExportSchema,
+  lateEarlyReportQuerySchema,
+  leaveLedgerExportSchema,
+  leaveLedgerReportQuerySchema,
+  monthExportSchema,
+  monthReportQuerySchema,
+  notificationListQuerySchema,
+  periodListQuerySchema,
+  reportExportListQuerySchema,
+  unlockPeriodSchema,
+} from "@/lib/schemas/reports"
+import {
   activeFilterQuerySchema,
   deactivateEmployeeSchema,
   departmentSchema,
@@ -204,9 +220,40 @@ const routes: BackendRoute[] = [
   { method: "POST", pattern: "overtime-records/:id/approve", body: approveOvertimeSchema },
   { method: "POST", pattern: "overtime-records/:id/reject", body: rejectOvertimeSchema },
   { method: "POST", pattern: "overtime-records/:id/override-cap", body: overrideOvertimeCapSchema },
+
+  // Reports (FR-9, screens 20 and 37). GETs are the on-screen report, POST …/export the Excel/PDF file
+  // (200 with the file) or a background export (202).
+  { method: "GET", pattern: "reports/daily-register", query: dailyRegisterReportQuerySchema },
+  { method: "GET", pattern: "reports/muster-roll", query: monthReportQuerySchema },
+  { method: "GET", pattern: "reports/overtime-summary", query: monthReportQuerySchema },
+  { method: "GET", pattern: "reports/late-early", query: lateEarlyReportQuerySchema },
+  { method: "GET", pattern: "reports/leave-ledger", query: leaveLedgerReportQuerySchema },
+  { method: "GET", pattern: "reports/absenteeism", query: absenteeismReportQuerySchema },
+  { method: "POST", pattern: "reports/daily-register/export", body: dailyRegisterExportSchema },
+  { method: "POST", pattern: "reports/muster-roll/export", body: monthExportSchema },
+  { method: "POST", pattern: "reports/overtime-summary/export", body: monthExportSchema },
+  { method: "POST", pattern: "reports/late-early/export", body: lateEarlyExportSchema },
+  { method: "POST", pattern: "reports/leave-ledger/export", body: leaveLedgerExportSchema },
+  { method: "POST", pattern: "reports/absenteeism/export", body: absenteeismExportSchema },
+  // Background exports, the requester's own; the export-ready notification links to the download.
+  { method: "GET", pattern: "report-exports", query: reportExportListQuerySchema },
+  { method: "GET", pattern: "report-exports/:id" },
+  { method: "GET", pattern: "report-exports/:id/download" },
+  { method: "GET", pattern: "notifications", query: notificationListQuerySchema },
+  { method: "POST", pattern: "notifications/:id/read" },
+
+  // Period lock (FR-10, screen 25).
+  { method: "GET", pattern: "attendance-periods", query: periodListQuerySchema },
+  { method: "POST", pattern: "attendance-periods/:year/:month/lock" },
+  { method: "POST", pattern: "attendance-periods/:year/:month/unlock", body: unlockPeriodSchema },
 ]
 
-const guid = z.guid()
+/** What each `:name` segment of a pattern must be: PublicIds are GUIDs; a period is a year and a month. */
+const segmentRules: Record<string, z.ZodType> = {
+  ":id": z.guid(),
+  ":year": z.string().regex(/^20\d{2}$/),
+  ":month": z.string().regex(/^([1-9]|1[0-2])$/),
+}
 
 export function matchBackendRoute(method: string, segments: string[]): BackendRoute | null {
   return (
@@ -215,7 +262,10 @@ export function matchBackendRoute(method: string, segments: string[]): BackendRo
       const parts = route.pattern.split("/")
       return (
         parts.length === segments.length &&
-        parts.every((part, i) => (part === ":id" ? guid.safeParse(segments[i]).success : part === segments[i]))
+        parts.every((part, i) => {
+          const rule = segmentRules[part]
+          return rule ? rule.safeParse(segments[i]).success : part === segments[i]
+        })
       )
     }) ?? null
   )

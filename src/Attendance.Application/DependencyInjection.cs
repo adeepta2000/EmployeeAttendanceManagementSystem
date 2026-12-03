@@ -1,16 +1,21 @@
 using System.Reflection;
+using Attendance.Application.Common.Auditing;
 using Attendance.Application.Common.Events;
 using Attendance.Application.Common.Messaging;
 using Attendance.Application.Common.Security;
+using Attendance.Application.Dashboards;
 using Attendance.Application.Identity;
 using Attendance.Application.Identity.ForgotPassword;
 using Attendance.Application.Leave.Applications;
+using Attendance.Application.Notifications.Outbox;
 using Attendance.Application.Organization.Departments;
 using Attendance.Application.Organization.Employees;
 using Attendance.Application.Overtime.Records;
 using Attendance.Application.Overtime.Rules;
 using Attendance.Application.Processing;
 using Attendance.Application.Processing.Abstractions;
+using Attendance.Application.Reporting;
+using Attendance.Application.Reporting.Exports;
 using Attendance.Application.Scheduling.Holidays;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
@@ -44,6 +49,18 @@ public static class DependencyInjection
         services.AddScoped<LeaveApplicationBalances>();
         services.AddScoped<OvertimeRuleScheduler>();
         services.AddScoped<OvertimeDecisionService>();
+        services.AddScoped<AuditTrail>();
+        services.AddScoped<ReportService>();
+        services.AddScoped<ReportExporter>();
+        services.AddScoped<DashboardBuilder>();
+
+        // FR-11: the outbox reader and one composer per FR-11.2 trigger.
+        services.AddScoped<NotificationDispatcher>();
+        services.AddScoped<INotificationComposer, LeaveSubmittedComposer>();
+        services.AddScoped<INotificationComposer, LeaveDecidedComposer>();
+        services.AddScoped<INotificationComposer, RegularizationRaisedComposer>();
+        services.AddScoped<INotificationComposer, OvertimeAwaitingApprovalComposer>();
+        services.AddScoped<INotificationComposer, ProcessingRunFinishedComposer>();
 
         services.AddScoped<IDomainEventDispatcher, DomainEventDispatcher>();
         services.AddDomainEventHandlers(assembly);

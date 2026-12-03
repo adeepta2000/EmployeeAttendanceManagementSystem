@@ -33,11 +33,11 @@ export const navigation: NavGroup[] = [
       { id: "myAttendance", href: "/attendance/me", rule: { all: [P.Attendance.Punch] }, available: true },
       { id: "myRequests", href: "/attendance/requests", rule: { all: [P.Regularization.Request] }, available: true },
       { id: "register", href: "/attendance/register", rule: { all: [P.Report.View] }, available: true },
-      { id: "musterRoll", href: "/attendance/muster", rule: { all: [P.Report.View] }, available: false },
+      { id: "musterRoll", href: "/attendance/muster", rule: { all: [P.Report.View] }, available: true },
       { id: "processing", href: "/attendance/processing", rule: { all: [P.Attendance.Process] }, available: true },
       { id: "regularizations", href: "/attendance/regularizations", rule: { all: [P.Regularization.Approve] }, available: true },
       { id: "punchImport", href: "/attendance/import", rule: { all: [P.Attendance.Import] }, available: false },
-      { id: "periodLock", href: "/attendance/periods", rule: { all: [P.Period.Lock] }, available: false },
+      { id: "periodLock", href: "/attendance/periods", rule: { all: [P.Period.Lock] }, available: true },
     ],
   },
   {
@@ -69,7 +69,7 @@ export const navigation: NavGroup[] = [
   },
   {
     id: "reports",
-    items: [{ id: "reports", href: "/reports", rule: { all: [P.Report.View] }, available: false }],
+    items: [{ id: "reports", href: "/reports", rule: { all: [P.Report.View] }, available: true }],
   },
   {
     id: "setup",

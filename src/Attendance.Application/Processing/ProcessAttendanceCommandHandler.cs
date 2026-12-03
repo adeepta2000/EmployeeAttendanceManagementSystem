@@ -18,9 +18,10 @@ namespace Attendance.Application.Processing;
 /// employee-date, and upsert AttendanceDaily on its natural key (EmployeeId, AttendanceDate).
 /// </summary>
 /// <remarks>
-/// <para>Each batch saves in one transaction. A unique-key clash with a concurrent run (two runs inserting
-/// the same employee-date) reloads the batch and tries again: the other run's rows are then updated or left
-/// alone, so both converge on the same values.</para>
+/// <para>Each batch saves in one transaction. A clash with a concurrent run over the same employee-dates (two runs
+/// inserting the same row, a row changed since it was read, or a deadlock that rolled the batch back) reloads the
+/// batch and tries again after a short random pause: the other run's rows are then updated or left alone, so both
+/// converge on the same values. A nightly run, a recalculation and a manual run often overlap like this.</para>
 /// <para>Approved leave (FR-6.6) comes from the leave days of finally approved applications: the calculator
 /// makes a full day OnLeave and applies BR-11 to a half day, and the row links the application.</para>
 /// <para>OT (FR-5): each date's rule comes from <see cref="OvertimeRuleBook"/> (the department's, else the company
@@ -28,14 +29,19 @@ namespace Attendance.Application.Processing;
 /// mode the authorization in force limits the OT. A closed day with OT that counts gets an
 /// <see cref="OvertimeRecord"/> next to its AttendanceDaily row; one without loses its record. The monthly cap is
 /// then applied across every month the range touches, so the records outside the range are loaded too.</para>
-/// <para>Not yet: skipping dates in a locked period (Phase 6, FR-10.1).</para>
+/// <para>Locked months (FR-10.1) are a guard clause here, whoever queued the run: their dates are skipped, the range
+/// is split into the open stretches around them, and the locks are read again before every batch, so a month locked
+/// mid-run is left alone from the next batch on. Locks cover whole months, so the monthly OT cap of an open stretch
+/// never reaches into a locked month either.</para>
 /// </remarks>
 internal sealed class ProcessAttendanceCommandHandler(
     IAttendanceProcessingRepository repository,
     IProcessingRunRepository runs,
     ICalendarRepository calendars,
     IOvertimeRuleRepository overtimeRules,
+    IAttendancePeriodLocks periodLocks,
     IUnitOfWork unitOfWork,
+    IDeadlockDetector deadlocks,
     TimeProvider timeProvider,
     ILogger<ProcessAttendanceCommandHandler> logger)
     : ICommandHandler<ProcessAttendanceCommand, AttendanceProcessingSummary>
@@ -43,7 +49,8 @@ internal sealed class ProcessAttendanceCommandHandler(
     /// <summary>Employees per transaction: up to 9,200 employee-days for a 92-day range.</summary>
     internal const int BatchSize = 100;
 
-    private const int MaxAttempts = 3;
+    /// <summary>Attempts per batch before a clash with a concurrent run fails the run.</summary>
+    internal const int MaxAttempts = 5;
 
     public async Task<AttendanceProcessingSummary> HandleAsync(ProcessAttendanceCommand command, CancellationToken cancellationToken)
     {
@@ -94,20 +101,31 @@ internal sealed class ProcessAttendanceCommandHandler(
             {
                 try
                 {
-                    summary = summary.Add(await ProcessBatchAsync(batch, command.FromDate, command.ToDate, rules, nowUtc, processedBy, cancellationToken));
+                    // Read every batch: a month locked while the run is going stops being processed at once.
+                    var batchSummary = AttendanceProcessingSummary.Empty with { EmployeeCount = batch.Length };
+                    foreach (var (from, to) in await OpenStretchesAsync(command.FromDate, command.ToDate, cancellationToken))
+                    {
+                        batchSummary = batchSummary.Add(await ProcessBatchAsync(batch, from, to, rules, nowUtc, processedBy, cancellationToken) with { EmployeeCount = 0 });
+                    }
+
+                    summary = summary.Add(batchSummary);
                     break;
                 }
-                catch (Exception exception) when (exception is DuplicateKeyException or ConcurrencyConflictException && attempt < MaxAttempts)
+                catch (Exception exception) when (IsClash(exception) && attempt < MaxAttempts)
                 {
                     logger.LogWarning(
-                        "Attendance processing of {EmployeeCount} employees clashed with a concurrent run (attempt {Attempt}); retrying",
-                        batch.Length, attempt);
+                        "Attendance processing of {EmployeeCount} employees clashed with a concurrent run ({Clash}, attempt {Attempt}); retrying",
+                        batch.Length, deadlocks.IsDeadlock(exception) ? "deadlock" : exception.GetType().Name, attempt);
                 }
                 finally
                 {
                     // Keep the change tracker to one batch, and start a retry from the database.
                     unitOfWork.DiscardChanges();
                 }
+
+                // Only a clash gets here (success breaks out, anything else is thrown). The pause is random, so two
+                // runs that collided don't collide again in step.
+                await Task.Delay(RetryDelay(attempt), timeProvider, cancellationToken);
             }
 
             var soFar = summary;
@@ -115,6 +133,55 @@ internal sealed class ProcessAttendanceCommandHandler(
         }
 
         return summary;
+    }
+
+    private bool IsClash(Exception exception) =>
+        exception is DuplicateKeyException or ConcurrencyConflictException || deadlocks.IsDeadlock(exception);
+
+    /// <summary>50–250 ms, growing with each attempt.</summary>
+    private static TimeSpan RetryDelay(int attempt) =>
+        TimeSpan.FromMilliseconds(Random.Shared.Next(50, 250) * attempt);
+
+    /// <summary>
+    /// The stretches of the range outside locked months (FR-10.1), in order; the whole range when nothing in it is
+    /// locked, nothing when all of it is.
+    /// </summary>
+    private async Task<IReadOnlyList<(DateOnly From, DateOnly To)>> OpenStretchesAsync(
+        DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
+        var locked = (await periodLocks.FindLockedDatesAsync(from, to, cancellationToken)).ToHashSet();
+        if (locked.Count == 0)
+        {
+            return [(from, to)];
+        }
+
+        logger.LogInformation(
+            "Attendance processing {From} to {To} skips {LockedDays} dates in locked months", from, to, locked.Count);
+
+        var stretches = new List<(DateOnly From, DateOnly To)>();
+        DateOnly? start = null;
+        for (var date = from; date <= to; date = date.AddDays(1))
+        {
+            if (locked.Contains(date))
+            {
+                if (start is { } open)
+                {
+                    stretches.Add((open, date.AddDays(-1)));
+                    start = null;
+                }
+            }
+            else
+            {
+                start ??= date;
+            }
+        }
+
+        if (start is { } last)
+        {
+            stretches.Add((last, to));
+        }
+
+        return stretches;
     }
 
     /// <summary>Loads the run, changes it and saves it on its own, outside any batch's transaction.</summary>

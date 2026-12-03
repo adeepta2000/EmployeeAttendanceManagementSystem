@@ -1,4 +1,5 @@
 using Attendance.Domain.Common;
+using Attendance.Domain.Notifications;
 using Attendance.Domain.Organization;
 using Attendance.Domain.Processing;
 
@@ -97,6 +98,7 @@ public sealed class AttendanceRegularization : BaseEntity, IHasPublicId, ISoftDe
             Status = RegularizationStatus.Pending,
         };
         regularization.Apply(requestedInLocal, requestedOutLocal, reason, nowLocal);
+        regularization._domainEvents.Add(new RegularizationRaised(regularization.PublicId));
         return regularization;
     }
 

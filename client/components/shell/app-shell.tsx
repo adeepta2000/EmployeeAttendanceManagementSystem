@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl"
 import { Suspense, useEffect, useState, type ReactNode } from "react"
 
 import { BrandMark } from "@/components/brand-mark"
+import { ExportWatcher } from "@/components/reports/export-controls"
 import { Button } from "@/components/ui/button"
 import { Kbd, KbdGroup } from "@/components/ui/kbd"
 import { activeGroup, type NavGroup } from "@/lib/nav"
@@ -116,6 +117,8 @@ export function AppShell({ groups, canSearchEmployees, userPromise, children }: 
         groups={groups}
         canSearchEmployees={canSearchEmployees}
       />
+      {/* Background report exports queued on any screen announce themselves here when ready (FR-9.7). */}
+      <ExportWatcher />
     </div>
   )
 }

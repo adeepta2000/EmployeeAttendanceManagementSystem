@@ -4,6 +4,7 @@ using Attendance.Application.Common.Messaging;
 using Attendance.Application.Common.Security;
 using Attendance.Application.Organization;
 using Attendance.Application.Organization.Abstractions;
+using Attendance.Application.Periods;
 using Attendance.Application.Scheduling.Abstractions;
 using Attendance.Domain.Processing;
 using Attendance.Domain.Scheduling;
@@ -14,18 +15,24 @@ namespace Attendance.Application.Scheduling.Rosters;
 
 // Every handler resolves the employee through the caller's scope (FR-8.3): a manager rosters their own
 // reporting tree, HR the whole company. Each change to an entry raises AttendanceRecalculationRequested
-// (FR-2.5); the unit of work dispatches it once the change is saved.
+// (FR-2.5); the unit of work dispatches it once the change is saved. No entry of a locked month changes (FR-10.1).
 
 internal sealed class CreateRosterEntryCommandHandler(
     IRosterRepository rosters,
     IEmployeeRepository employees,
     IMasterDataRepository<Shift> shifts,
     EmployeeScopeResolver scopes,
+    IAttendancePeriodLocks periodLocks,
     IUnitOfWork unitOfWork)
     : ICommandHandler<CreateRosterEntryCommand, Result<RosterEntryDto>>
 {
     public async Task<Result<RosterEntryDto>> HandleAsync(CreateRosterEntryCommand command, CancellationToken cancellationToken)
     {
+        if (await periodLocks.CheckUnlockedAsync(command.RosterDate, command.RosterDate, RosterLocks.Subject, cancellationToken) is { } locked)
+        {
+            return locked;
+        }
+
         var scope = await scopes.GetEmployeeScopeAsync(cancellationToken);
         var employee = await employees.FindAsync(command.EmployeeId, scope, cancellationToken);
         if (employee is not { IsActive: true })
@@ -73,6 +80,7 @@ internal sealed class UpdateRosterEntryCommandHandler(
     IRosterRepository rosters,
     IMasterDataRepository<Shift> shifts,
     EmployeeScopeResolver scopes,
+    IAttendancePeriodLocks periodLocks,
     IUnitOfWork unitOfWork)
     : ICommandHandler<UpdateRosterEntryCommand, Result<RosterEntryDto>>
 {
@@ -83,6 +91,11 @@ internal sealed class UpdateRosterEntryCommandHandler(
         if (roster is null)
         {
             return RosterErrors.NotFound;
+        }
+
+        if (await periodLocks.CheckUnlockedAsync(roster.RosterDate, roster.RosterDate, RosterLocks.Subject, cancellationToken) is { } locked)
+        {
+            return locked;
         }
 
         var keepsShift = roster.Shift.PublicId == command.ShiftId;
@@ -99,7 +112,8 @@ internal sealed class UpdateRosterEntryCommandHandler(
     }
 }
 
-internal sealed class DeleteRosterEntryCommandHandler(IRosterRepository rosters, EmployeeScopeResolver scopes, IUnitOfWork unitOfWork)
+internal sealed class DeleteRosterEntryCommandHandler(
+    IRosterRepository rosters, EmployeeScopeResolver scopes, IAttendancePeriodLocks periodLocks, IUnitOfWork unitOfWork)
     : ICommandHandler<DeleteRosterEntryCommand, Result>
 {
     public async Task<Result> HandleAsync(DeleteRosterEntryCommand command, CancellationToken cancellationToken)
@@ -109,6 +123,11 @@ internal sealed class DeleteRosterEntryCommandHandler(IRosterRepository rosters,
         if (roster is null)
         {
             return Result.Failure(RosterErrors.NotFound);
+        }
+
+        if (await periodLocks.CheckUnlockedAsync(roster.RosterDate, roster.RosterDate, RosterLocks.Subject, cancellationToken) is { } locked)
+        {
+            return Result.Failure(locked);
         }
 
         roster.Remove();
@@ -123,12 +142,18 @@ internal sealed class BulkAssignRosterCommandHandler(
     IDepartmentRepository departments,
     IMasterDataRepository<Shift> shifts,
     EmployeeScopeResolver scopes,
+    IAttendancePeriodLocks periodLocks,
     IDomainEventDispatcher domainEvents,
     ILogger<BulkAssignRosterCommandHandler> logger)
     : ICommandHandler<BulkAssignRosterCommand, Result<BulkRosterResult>>
 {
     public async Task<Result<BulkRosterResult>> HandleAsync(BulkAssignRosterCommand command, CancellationToken cancellationToken)
     {
+        if (await periodLocks.CheckUnlockedAsync(command.FromDate, command.ToDate, RosterLocks.Subject, cancellationToken) is { } locked)
+        {
+            return locked;
+        }
+
         var department = await departments.FindAsync(command.DepartmentId, cancellationToken);
         if (department is null)
         {
@@ -161,12 +186,18 @@ internal sealed class AssignRosterCommandHandler(
     IEmployeeRepository employees,
     IMasterDataRepository<Shift> shifts,
     EmployeeScopeResolver scopes,
+    IAttendancePeriodLocks periodLocks,
     IDomainEventDispatcher domainEvents,
     ILogger<AssignRosterCommandHandler> logger)
     : ICommandHandler<AssignRosterCommand, Result<BulkRosterResult>>
 {
     public async Task<Result<BulkRosterResult>> HandleAsync(AssignRosterCommand command, CancellationToken cancellationToken)
     {
+        if (await periodLocks.CheckUnlockedAsync(command.FromDate, command.ToDate, RosterLocks.Subject, cancellationToken) is { } locked)
+        {
+            return locked;
+        }
+
         // All or nothing: one employee outside the scope, inactive or unknown refuses the whole selection.
         var scope = await scopes.GetEmployeeScopeAsync(cancellationToken);
         var employeeIds = await employees.FindActiveIdsAsync(command.EmployeeIds, scope, cancellationToken);
@@ -199,12 +230,18 @@ internal sealed class ClearRosterCommandHandler(
     IRosterRepository rosters,
     IEmployeeRepository employees,
     EmployeeScopeResolver scopes,
+    IAttendancePeriodLocks periodLocks,
     IDomainEventDispatcher domainEvents,
     ILogger<ClearRosterCommandHandler> logger)
     : ICommandHandler<ClearRosterCommand, Result<ClearRosterResult>>
 {
     public async Task<Result<ClearRosterResult>> HandleAsync(ClearRosterCommand command, CancellationToken cancellationToken)
     {
+        if (await periodLocks.CheckUnlockedAsync(command.FromDate, command.ToDate, RosterLocks.Subject, cancellationToken) is { } locked)
+        {
+            return locked;
+        }
+
         var scope = await scopes.GetEmployeeScopeAsync(cancellationToken);
         var employeeIds = await employees.FindActiveIdsAsync(command.EmployeeIds, scope, cancellationToken);
         if (employeeIds.Count != command.EmployeeIds.Count)
@@ -236,4 +273,10 @@ internal static class RosterRecalculation
                 [new AttendanceRecalculationRequested(outcome.ChangedEmployeeIds, first, last, RecalculationReason.RosterChanged)],
                 cancellationToken)
             : Task.CompletedTask;
+}
+
+internal static class RosterLocks
+{
+    /// <summary>For the period-lock refusal (FR-10.1).</summary>
+    public const string Subject = "the roster";
 }

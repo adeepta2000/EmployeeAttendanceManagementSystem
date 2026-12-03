@@ -1,11 +1,19 @@
+using Attendance.Application.Auditing;
 using Attendance.Application.Capture.Abstractions;
+using Attendance.Application.Dashboards;
+using Attendance.Application.Common.Auditing;
 using Attendance.Application.Common.Files;
 using Attendance.Application.Common.Interfaces;
 using Attendance.Application.Identity.Abstractions;
 using Attendance.Application.Leave.Abstractions;
+using Attendance.Application.Notifications;
+using Attendance.Application.Notifications.Outbox;
 using Attendance.Application.Organization.Abstractions;
 using Attendance.Application.Overtime.Abstractions;
+using Attendance.Application.Periods;
 using Attendance.Application.Processing.Abstractions;
+using Attendance.Application.Reporting.Abstractions;
+using Attendance.Application.Reporting.Exports;
 using Attendance.Application.Scheduling.Abstractions;
 using Attendance.Domain.Leave;
 using Attendance.Domain.Organization;
@@ -17,10 +25,12 @@ using Attendance.Infrastructure.Identity;
 using Attendance.Infrastructure.Jobs;
 using Attendance.Infrastructure.Periods;
 using Attendance.Infrastructure.Persistence;
+using Attendance.Infrastructure.Persistence.Auditing;
 using Attendance.Infrastructure.Persistence.Interceptors;
 using Attendance.Infrastructure.Persistence.Repositories;
 using Attendance.Infrastructure.Persistence.Seeding;
 using Attendance.Infrastructure.Persistence.Seeding.Demo;
+using Attendance.Infrastructure.Reporting;
 using Hangfire;
 using Hangfire.SqlServer;
 using Microsoft.Data.SqlClient;
@@ -46,11 +56,18 @@ public static class DependencyInjection
             ?? throw new InvalidOperationException("Connection string 'Attendance' is not configured.");
 
         services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped<OutboxInterceptor>();
+        services.AddScoped<AuditTrailInterceptor>();
         services.AddScoped<AuditableEntityInterceptor>();
 
+        // In this order: the outbox and audit interceptors add rows (OutboxMessages, AuditLogs) that the last one then
+        // stamps with the audit columns, and the audit trail sees a soft delete before it becomes an update.
         services.AddDbContext<AttendanceDbContext>((serviceProvider, options) => options
             .UseSqlServer(connectionString)
-            .AddInterceptors(serviceProvider.GetRequiredService<AuditableEntityInterceptor>()));
+            .AddInterceptors(
+                serviceProvider.GetRequiredService<OutboxInterceptor>(),
+                serviceProvider.GetRequiredService<AuditTrailInterceptor>(),
+                serviceProvider.GetRequiredService<AuditableEntityInterceptor>()));
 
         services.AddOptions<DatabaseOptions>().Bind(configuration.GetSection(DatabaseOptions.SectionName));
         services.AddScoped<DatabaseInitializer>();
@@ -67,6 +84,7 @@ public static class DependencyInjection
         services.AddScoped<DemoDataSeeder>();
 
         services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddSingleton<IDeadlockDetector, SqlServerDeadlockDetector>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddScoped<IPasswordResetTokenRepository, PasswordResetTokenRepository>();
@@ -77,6 +95,14 @@ public static class DependencyInjection
             .Validate(o => o.IsValid, EmailOptions.ValidationMessage)
             .ValidateOnStart();
         services.AddSingleton<IEmailSender, PickupDirectoryEmailSender>();
+        if (configuration.GetSection(EmailOptions.SectionName).Get<EmailOptions>()?.NotificationTransport == NotificationTransport.Smtp)
+        {
+            services.AddSingleton<INotificationSender, SmtpNotificationSender>();
+        }
+        else
+        {
+            services.AddSingleton<INotificationSender, LoggingNotificationSender>();
+        }
 
         services.AddSingleton<BackgroundWorkQueue>();
         services.AddSingleton<IBackgroundWorkQueue>(provider => provider.GetRequiredService<BackgroundWorkQueue>());
@@ -100,7 +126,14 @@ public static class DependencyInjection
         services.AddScoped<IAttendanceProcessingRepository, AttendanceProcessingRepository>();
         services.AddScoped<IProcessingRunRepository, ProcessingRunRepository>();
         services.AddScoped<IAttendanceDailyRepository, AttendanceDailyRepository>();
-        services.AddScoped<IAttendancePeriodLocks, NoAttendancePeriodLocks>();
+        services.AddScoped<IAttendancePeriodLocks, AttendancePeriodLocks>();
+        services.AddScoped<IAttendancePeriodRepository, AttendancePeriodRepository>();
+        services.AddScoped<IAuditLogRepository, AuditLogRepository>();
+        services.AddScoped<IAuditLogReader, AuditLogReader>();
+        services.AddScoped<IDashboardRepository, DashboardRepository>();
+        services.AddScoped<INotificationRepository, NotificationRepository>();
+        services.AddScoped<INotificationOutboxStore, NotificationOutboxStore>();
+        services.AddScoped<INotificationDirectory, NotificationDirectory>();
 
         services.AddScoped<IMasterDataRepository<LeaveType>, MasterDataRepository<LeaveType>>();
         services.AddScoped<ILeaveBalanceRepository, LeaveBalanceRepository>();
@@ -114,6 +147,15 @@ public static class DependencyInjection
         services.AddScoped<IOvertimeRuleRepository, OvertimeRuleRepository>();
         services.AddScoped<IOvertimeAuthorizationRepository, OvertimeAuthorizationRepository>();
         services.AddScoped<IOvertimeRecordRepository, OvertimeRecordRepository>();
+
+        services.AddOptions<ReportExportOptions>()
+            .Bind(configuration.GetSection(ReportExportOptions.SectionName))
+            .Validate(o => o.IsValid, ReportExportOptions.ValidationMessage)
+            .ValidateOnStart();
+        services.AddScoped<IReportRepository, ReportRepository>();
+        services.AddScoped<IReportExportRepository, ReportExportRepository>();
+        services.AddSingleton<IReportRenderer, ExcelReportRenderer>();
+        services.AddSingleton<IReportRenderer, PdfReportRenderer>();
         services.AddBackgroundJobs(configuration, connectionString);
 
         services.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();
@@ -143,6 +185,8 @@ public static class DependencyInjection
         if (!jobs.Enabled)
         {
             services.AddScoped<IAttendanceProcessingQueue, InMemoryAttendanceProcessingQueue>();
+            services.AddScoped<IReportExportQueue, InMemoryReportExportQueue>();
+            services.AddSingleton<IOutboxSignal, InMemoryOutboxSignal>();
             return;
         }
 
@@ -157,6 +201,9 @@ public static class DependencyInjection
             }));
         services.AddHangfireServer(options => options.WorkerCount = jobs.WorkerCount);
         services.AddScoped<IAttendanceProcessingQueue, HangfireAttendanceProcessingQueue>();
+        services.AddScoped<IReportExportQueue, HangfireReportExportQueue>();
         services.AddHostedService<NightlyProcessingRegistration>();
+        services.AddSingleton<IOutboxSignal, HangfireOutboxSignal>();
+        services.AddHostedService<NotificationOutboxRegistration>();
     }
 }

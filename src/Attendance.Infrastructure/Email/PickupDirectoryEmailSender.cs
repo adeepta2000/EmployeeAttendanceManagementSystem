@@ -20,10 +20,50 @@ public sealed class EmailOptions
     /// </summary>
     public string PickupDirectory { get; set; } = "App_Data/mail";
 
-    internal bool IsValid => !string.IsNullOrWhiteSpace(From) && !From.AsSpan().ContainsAny('\r', '\n')
-        && !string.IsNullOrWhiteSpace(PickupDirectory);
+    /// <summary>
+    /// How notification emails (FR-11.1) leave the server: <see cref="NotificationTransport.Log"/> (the default, for
+    /// development: nothing is sent, each email is logged without its address) or <see cref="NotificationTransport.Smtp"/>.
+    /// Password-reset emails still go to the pickup directory.
+    /// </summary>
+    public NotificationTransport NotificationTransport { get; set; } = NotificationTransport.Log;
 
-    internal const string ValidationMessage = "Email:From must be set (one line), and Email:PickupDirectory must not be empty.";
+    /// <summary>The SMTP relay for <see cref="NotificationTransport.Smtp"/>. Put the password in user-secrets or an env var.</summary>
+    public SmtpOptions Smtp { get; set; } = new();
+
+    internal bool IsValid => !string.IsNullOrWhiteSpace(From) && !From.AsSpan().ContainsAny('\r', '\n')
+        && !string.IsNullOrWhiteSpace(PickupDirectory)
+        && (NotificationTransport != NotificationTransport.Smtp || Smtp.IsValid);
+
+    internal const string ValidationMessage =
+        "Email:From must be set (one line), Email:PickupDirectory must not be empty, and with Email:NotificationTransport " +
+        "Smtp, Email:Smtp:Host must be set, Email:Smtp:Port be 1-65535 and Email:Smtp:TimeoutSeconds 1-300.";
+}
+
+public enum NotificationTransport
+{
+    Log = 1,
+    Smtp = 2,
+}
+
+public sealed class SmtpOptions
+{
+    public string Host { get; set; } = string.Empty;
+
+    public int Port { get; set; } = 587;
+
+    /// <summary>STARTTLS. Leave it on outside a local test relay.</summary>
+    public bool EnableSsl { get; set; } = true;
+
+    /// <summary>Leave empty for a relay without authentication.</summary>
+    public string? UserName { get; set; }
+
+    /// <summary>A secret: user-secrets or the <c>Email__Smtp__Password</c> env var, never appsettings.</summary>
+    public string? Password { get; set; }
+
+    /// <summary>Per message.</summary>
+    public int TimeoutSeconds { get; set; } = 30;
+
+    internal bool IsValid => !string.IsNullOrWhiteSpace(Host) && Port is >= 1 and <= 65535 && TimeoutSeconds is >= 1 and <= 300;
 }
 
 /// <summary>

@@ -138,6 +138,66 @@ export const backend = {
   delete: <T = void>(path: string) => request<T>(`/api/backend/${path}`, { method: "DELETE" }),
 }
 
+/**
+ * A report export (FR-9.7): the API answers 200 with the file when it is small enough to build in the
+ * request, else 202 with the background export to wait for. A file is handed to the browser as a download
+ * under the name the API chose; nothing is kept in memory afterwards.
+ */
+export async function exportReport<Q>(path: string, body: unknown): Promise<{ kind: "file"; fileName: string } | { kind: "queued"; export: Q }> {
+  const csrf = readClientCookie(CookieNames.csrf)
+  let response: Response
+  try {
+    response = await fetch(`/api/backend/${path}`, {
+      method: "POST",
+      headers: { Accept: "application/json", "Content-Type": "application/json", ...(csrf ? { "X-CSRF-Token": csrf } : {}) },
+      body: JSON.stringify(body),
+      credentials: "same-origin",
+      cache: "no-store",
+    })
+  } catch {
+    throw new ApiError({ status: 0, code: "network" })
+  }
+
+  if (!response.ok) {
+    const error = await toApiError(response)
+    if (error.status === 401) sendToLogin()
+    throw error
+  }
+
+  if (response.status === 202) return { kind: "queued", export: (await response.json()) as Q }
+
+  const fileName = fileNameFrom(response.headers.get("content-disposition")) ?? "report"
+  saveBlob(await response.blob(), fileName)
+  return { kind: "file", fileName }
+}
+
+/** The file name of a Content-Disposition header, preferring the RFC 5987 `filename*` form. */
+function fileNameFrom(header: string | null): string | null {
+  if (!header) return null
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(header)
+  if (encoded) {
+    try {
+      return decodeURIComponent(encoded[1])
+    } catch {
+      // Fall through to the plain form.
+    }
+  }
+  const plain = /filename="?([^";]+)"?/i.exec(header)
+  return plain ? plain[1] : null
+}
+
+function saveBlob(blob: Blob, fileName: string) {
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement("a")
+  link.href = url
+  link.download = fileName
+  document.body.append(link)
+  link.click()
+  link.remove()
+  // Give the download a moment to start before the object URL goes.
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
+}
+
 /** Calls one of the auth Route Handlers: `auth("login", { email, password })`. */
 export const auth = <T = void>(action: string, body?: unknown) =>
   request<T>(`/api/auth/${action}`, { method: "POST", body })

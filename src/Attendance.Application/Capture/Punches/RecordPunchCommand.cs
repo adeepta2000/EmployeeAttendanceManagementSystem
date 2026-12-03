@@ -1,7 +1,9 @@
 using Attendance.Application.Capture.Abstractions;
 using Attendance.Application.Common.Interfaces;
 using Attendance.Application.Common.Messaging;
+using Attendance.Application.Periods;
 using Attendance.Domain.Capture;
+using Attendance.Domain.Common;
 using Attendance.Domain.Organization;
 using Attendance.Shared.Results;
 using FluentValidation;
@@ -56,6 +58,7 @@ internal sealed class RecordPunchCommandValidator : AbstractValidator<RecordPunc
 internal sealed class RecordPunchCommandHandler(
     IPunchLogRepository punches,
     IUserContextService userContext,
+    IAttendancePeriodLocks periodLocks,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider,
     ILogger<RecordPunchCommandHandler> logger)
@@ -88,9 +91,17 @@ internal sealed class RecordPunchCommandHandler(
                 return PunchErrors.OutsideGeofence;
         }
 
+        // FR-10.1: a locked month takes no more punches. Only a month that has ended can be locked, so this is a
+        // safety net for a clock or lock gone wrong, not an everyday refusal.
+        var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
+        if (await periodLocks.CheckUnlockedAsync(BusinessTime.Today(nowUtc), "a punch", cancellationToken) is { } locked)
+        {
+            return locked;
+        }
+
         var punch = PunchLog.Capture(
             employee,
-            timeProvider.GetUtcNow().UtcDateTime,
+            nowUtc,
             command.PunchType,
             command.Source,
             location,

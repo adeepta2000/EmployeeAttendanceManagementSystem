@@ -130,7 +130,10 @@ internal sealed class OvertimeRecordConfiguration : IEntityTypeConfiguration<Ove
         // Neither unique index is filtered on IsDeleted: a removed record is restored, not duplicated.
         builder.HasIndex(r => new { r.EmployeeId, r.AttendanceDate }).IsUnique().HasDatabaseName(EmployeeDateIndex);
         builder.HasIndex(r => r.AttendanceDailyId).IsUnique().HasDatabaseName(DailyIndex);
-        builder.HasIndex(r => new { r.AttendanceDate, r.Status }).HasDatabaseName(DateStatusIndex);
+        // Covering for the dashboards' "needs attention" counts (pending, unreleased cap breaches) over recent months.
+        builder.HasIndex(r => new { r.AttendanceDate, r.Status })
+            .IncludeProperties(r => new { r.EmployeeId, r.ExceedsDailyCap, r.ExceedsMonthlyCap, r.CapOverriddenAtUtc, r.IsDeleted })
+            .HasDatabaseName(DateStatusIndex);
         builder.HasIndex(r => r.OvertimeRuleId);
     }
 }

@@ -31,6 +31,8 @@
   </ItemGroup>
   <ItemGroup Label="Infrastructure">
     <PackageVersion Include="ClosedXML" Version="0.105.1" />
+    <!-- PDF exports (spec §2.3, FR-9.7). Community licence: free below USD 1M annual revenue; see questpdf.com/license. -->
+    <PackageVersion Include="QuestPDF" Version="2026.9.2" />
     <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
     <!-- Background jobs (spec §2.3): nightly and ad-hoc attendance processing, stored in SQL Server.
          NetCore brings Core and the generic-host server; AspNetCore (Api) adds the dashboard. Keep all three in step. -->

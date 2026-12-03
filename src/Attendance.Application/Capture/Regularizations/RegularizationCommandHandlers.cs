@@ -2,6 +2,7 @@ using Attendance.Application.Capture.Abstractions;
 using Attendance.Application.Common.Interfaces;
 using Attendance.Application.Common.Messaging;
 using Attendance.Application.Common.Security;
+using Attendance.Application.Periods;
 using Attendance.Domain.Capture;
 using Attendance.Domain.Common;
 using Attendance.Domain.Organization;
@@ -12,10 +13,13 @@ namespace Attendance.Application.Capture.Regularizations;
 // The requester raises, changes and cancels their own request; someone with regularization.approve and
 // the requester in their scope (FR-8.3) decides it, never the requester themselves (BR-09). Approving
 // raises AttendanceRecalculationRequested, which the unit of work dispatches once the decision is saved.
+// A request for a date in a locked month can't be raised, changed or decided (FR-10.1); withdrawing a pending
+// one still works, since it was never on attendance.
 
 internal sealed class RaiseRegularizationCommandHandler(
     IRegularizationRepository regularizations,
     IUserContextService userContext,
+    IAttendancePeriodLocks periodLocks,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider)
     : ICommandHandler<RaiseRegularizationCommand, Result<RegularizationDto>>
@@ -39,6 +43,11 @@ internal sealed class RaiseRegularizationCommandHandler(
             return RegularizationErrors.InvalidTimes(problem);
         }
 
+        if (await periodLocks.CheckUnlockedAsync(command.AttendanceDate, RegularizationAccess.RegularizationSubject, cancellationToken) is { } locked)
+        {
+            return locked;
+        }
+
         if (await regularizations.PendingExistsAsync(requester.Id, command.AttendanceDate, exceptId: null, cancellationToken))
         {
             return RegularizationErrors.PendingExists(command.AttendanceDate);
@@ -59,6 +68,7 @@ internal sealed class UpdateRegularizationCommandHandler(
     IRegularizationRepository regularizations,
     IUserContextService userContext,
     EmployeeScopeResolver scopes,
+    IAttendancePeriodLocks periodLocks,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider)
     : ICommandHandler<UpdateRegularizationCommand, Result<RegularizationDto>>
@@ -72,6 +82,11 @@ internal sealed class UpdateRegularizationCommandHandler(
         }
 
         var regularization = found.Value;
+        if (await periodLocks.CheckUnlockedAsync(regularization.AttendanceDate, RegularizationAccess.RegularizationSubject, cancellationToken) is { } locked)
+        {
+            return locked;
+        }
+
         var nowLocal = BusinessTime.ToLocal(timeProvider.GetUtcNow().UtcDateTime);
         if (RegularizationTimes.FindProblem(regularization.AttendanceDate, command.RequestedInLocal, command.RequestedOutLocal, nowLocal) is { } problem)
         {
@@ -111,6 +126,7 @@ internal sealed class ApproveRegularizationCommandHandler(
     IRegularizationRepository regularizations,
     IUserContextService userContext,
     EmployeeScopeResolver scopes,
+    IAttendancePeriodLocks periodLocks,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider)
     : ICommandHandler<ApproveRegularizationCommand, Result<RegularizationDto>>
@@ -124,6 +140,11 @@ internal sealed class ApproveRegularizationCommandHandler(
         }
 
         var (regularization, approver) = found.Value;
+        if (await periodLocks.CheckUnlockedAsync(regularization.AttendanceDate, RegularizationAccess.RegularizationSubject, cancellationToken) is { } locked)
+        {
+            return locked;
+        }
+
         regularization.Approve(approver, timeProvider.GetUtcNow().UtcDateTime, command.Comment);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
@@ -135,6 +156,7 @@ internal sealed class RejectRegularizationCommandHandler(
     IRegularizationRepository regularizations,
     IUserContextService userContext,
     EmployeeScopeResolver scopes,
+    IAttendancePeriodLocks periodLocks,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider)
     : ICommandHandler<RejectRegularizationCommand, Result<RegularizationDto>>
@@ -148,6 +170,11 @@ internal sealed class RejectRegularizationCommandHandler(
         }
 
         var (regularization, approver) = found.Value;
+        if (await periodLocks.CheckUnlockedAsync(regularization.AttendanceDate, RegularizationAccess.RegularizationSubject, cancellationToken) is { } locked)
+        {
+            return locked;
+        }
+
         regularization.Reject(approver, timeProvider.GetUtcNow().UtcDateTime, command.Comment);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
@@ -157,6 +184,9 @@ internal sealed class RejectRegularizationCommandHandler(
 
 internal static class RegularizationAccess
 {
+    /// <summary>For the period-lock refusal (FR-10.1).</summary>
+    public const string RegularizationSubject = "a regularization";
+
     /// <summary>The caller's own employee record, or null for an account without one.</summary>
     public static async Task<Employee?> FindCallerEmployeeAsync(
         this IUserContextService userContext, IRegularizationRepository regularizations, CancellationToken cancellationToken)

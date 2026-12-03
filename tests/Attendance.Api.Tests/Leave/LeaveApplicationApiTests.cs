@@ -181,7 +181,7 @@ public sealed class LeaveApplicationApiTests(AttendanceApiFactory api)
     public async Task Leave_cant_be_applied_for_a_locked_period_BR_08()
     {
         var team = await LeaveTeam.CreateAsync(api, 2038);
-        api.PeriodLocks.Lock(2038, 5);
+        await api.PeriodLocks.LockAsync(2038, 5);
         try
         {
             var problem = await (await team.Employee.SubmitLeaveAsync(team.LeaveType, new DateOnly(2038, 4, 29), new DateOnly(2038, 5, 3)))
@@ -193,7 +193,7 @@ public sealed class LeaveApplicationApiTests(AttendanceApiFactory api)
         }
         finally
         {
-            api.PeriodLocks.Unlock(2038, 5);
+            await api.PeriodLocks.UnlockAsync(2038, 5);
         }
     }
 
@@ -201,6 +201,8 @@ public sealed class LeaveApplicationApiTests(AttendanceApiFactory api)
     public async Task A_required_attachment_is_checked_stored_outside_the_web_root_and_served_only_in_scope()
     {
         var team = await LeaveTeam.CreateAsync(api, Year, requiresAttachment: true);
+        // Other tests store files under the same root (report exports), so count rather than expect an empty folder.
+        var filesBefore = StoredFiles();
 
         (await (await team.Employee.SubmitLeaveAsync(team.LeaveType, Thu6, Thu6)).ReadProblemCodeAsync(HttpStatusCode.BadRequest))
             .Should().Be("leave.attachment_required");
@@ -210,7 +212,7 @@ public sealed class LeaveApplicationApiTests(AttendanceApiFactory api)
             .ReadValidationErrorKeysAsync()).Should().Contain("attachment");
         (await (await team.Employee.SubmitLeaveAsync(team.LeaveType, Thu6, Thu6, attachment: (LeaveApi.PdfBytes, "note.pdf", "image/png")))
             .ReadValidationErrorKeysAsync()).Should().Contain("attachment");
-        Directory.Exists(api.UploadDirectory).Should().BeFalse("refused uploads are never stored");
+        StoredFiles().Should().BeEquivalentTo(filesBefore, "refused uploads are never stored");
 
         var submitted = await (await team.Employee.SubmitLeaveAsync(
                 team.LeaveType, Thu6, Thu6, attachment: (LeaveApi.PdfBytes, "medical certificate.pdf", "application/pdf")))
@@ -228,6 +230,10 @@ public sealed class LeaveApplicationApiTests(AttendanceApiFactory api)
         var outsider = await OutsiderAsync();
         (await outsider.GetAsync($"/api/leave-applications/{submitted.PublicId}/attachment")).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
+
+    private string[] StoredFiles() => Directory.Exists(api.UploadDirectory)
+        ? Directory.GetFiles(api.UploadDirectory, "*", SearchOption.AllDirectories)
+        : [];
 
     [Fact]
     public async Task Applications_are_data_scoped_and_unreachable_outside_the_scope_FR_8_3()

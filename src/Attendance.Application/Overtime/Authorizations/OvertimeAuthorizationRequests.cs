@@ -3,6 +3,7 @@ using Attendance.Application.Common.Messaging;
 using Attendance.Application.Common.Security;
 using Attendance.Application.Organization.Abstractions;
 using Attendance.Application.Overtime.Abstractions;
+using Attendance.Application.Periods;
 using Attendance.Application.Scheduling;
 using Attendance.Domain.Common;
 using Attendance.Domain.Organization;
@@ -15,7 +16,8 @@ namespace Attendance.Application.Overtime.Authorizations;
 
 // A manager with overtime.authorize raises an authorization for an employee in their scope, before the day
 // (FR-5.5): today or later. Never for themselves (BR-09). It counts only where the employee's OT rule for the day
-// is in pre-approved mode. Each change raises AttendanceRecalculationRequested for the date.
+// is in pre-approved mode. Each change raises AttendanceRecalculationRequested for the date. A date in a locked month
+// is refused (FR-10.1); since only a month that has ended can be locked, that is a safety net here.
 
 /// <param name="EmployeeId">PublicId of an active employee in the caller's scope.</param>
 /// <param name="AuthorizationDate">Today or later, in Asia/Dhaka.</param>
@@ -138,6 +140,7 @@ internal sealed class RaiseOvertimeAuthorizationCommandHandler(
     IEmployeeRepository employees,
     IUserContextService userContext,
     EmployeeScopeResolver scopes,
+    IAttendancePeriodLocks periodLocks,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider)
     : ICommandHandler<RaiseOvertimeAuthorizationCommand, Result<OvertimeAuthorizationDto>>
@@ -174,6 +177,11 @@ internal sealed class RaiseOvertimeAuthorizationCommandHandler(
             return OvertimeAuthorizationErrors.BeforeJoining;
         }
 
+        if (await periodLocks.CheckUnlockedAsync(command.AuthorizationDate, OvertimeAccess.AuthorizationSubject, cancellationToken) is { } locked)
+        {
+            return locked;
+        }
+
         if (await authorizations.AuthorizedExistsAsync(employee.Id, command.AuthorizationDate, cancellationToken))
         {
             return OvertimeAuthorizationErrors.Exists(command.AuthorizationDate);
@@ -195,6 +203,7 @@ internal sealed class RaiseOvertimeAuthorizationsCommandHandler(
     IEmployeeRepository employees,
     IUserContextService userContext,
     EmployeeScopeResolver scopes,
+    IAttendancePeriodLocks periodLocks,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider)
     : ICommandHandler<RaiseOvertimeAuthorizationsCommand, Result<IReadOnlyList<OvertimeAuthorizationDto>>>
@@ -239,6 +248,11 @@ internal sealed class RaiseOvertimeAuthorizationsCommandHandler(
             return OvertimeAuthorizationErrors.BeforeJoiningFor(notJoined);
         }
 
+        if (await periodLocks.CheckUnlockedAsync(command.AuthorizationDate, OvertimeAccess.AuthorizationSubject, cancellationToken) is { } locked)
+        {
+            return locked;
+        }
+
         var existing = new List<Employee>();
         foreach (var employee in found)
         {
@@ -273,6 +287,7 @@ internal sealed class UpdateOvertimeAuthorizationCommandHandler(
     IOvertimeRecordRepository records,
     IUserContextService userContext,
     EmployeeScopeResolver scopes,
+    IAttendancePeriodLocks periodLocks,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider)
     : ICommandHandler<UpdateOvertimeAuthorizationCommand, Result<OvertimeAuthorizationDto>>
@@ -287,6 +302,11 @@ internal sealed class UpdateOvertimeAuthorizationCommandHandler(
         }
 
         var (authorization, _, today) = found.Value;
+        if (await periodLocks.CheckUnlockedAsync(authorization.AuthorizationDate, OvertimeAccess.AuthorizationSubject, cancellationToken) is { } locked)
+        {
+            return locked;
+        }
+
         authorization.Update(command.AuthorizedMinutes, command.Reason, today);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return authorization.ToDto();
@@ -298,6 +318,7 @@ internal sealed class CancelOvertimeAuthorizationCommandHandler(
     IOvertimeRecordRepository records,
     IUserContextService userContext,
     EmployeeScopeResolver scopes,
+    IAttendancePeriodLocks periodLocks,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider)
     : ICommandHandler<CancelOvertimeAuthorizationCommand, Result<OvertimeAuthorizationDto>>
@@ -312,6 +333,11 @@ internal sealed class CancelOvertimeAuthorizationCommandHandler(
         }
 
         var (authorization, manager, today) = found.Value;
+        if (await periodLocks.CheckUnlockedAsync(authorization.AuthorizationDate, OvertimeAccess.AuthorizationSubject, cancellationToken) is { } locked)
+        {
+            return locked;
+        }
+
         authorization.Cancel(manager, timeProvider.GetUtcNow().UtcDateTime, today);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return authorization.ToDto();
@@ -342,6 +368,9 @@ internal sealed class ListOvertimeAuthorizationsQueryHandler(IOvertimeAuthorizat
 
 internal static class OvertimeAccess
 {
+    /// <summary>For the period-lock refusal (FR-10.1).</summary>
+    public const string AuthorizationSubject = "an OT authorization";
+
     /// <summary>The caller's own employee record, or null for an account without one.</summary>
     public static async Task<Employee?> FindCallerEmployeeAsync(
         IUserContextService userContext, IOvertimeRecordRepository records, CancellationToken cancellationToken)
