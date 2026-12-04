@@ -18,7 +18,9 @@ ENV NEXT_TELEMETRY_DISABLED=1 \
     NEXT_OUTPUT=standalone
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN npm run build
+# The app has no static files yet, so client/public doesn't exist; create it, or the final stage's COPY of
+# /app/public fails ("not found"). Files added there later are copied as usual.
+RUN mkdir -p public && npm run build
 
 # ---- final: node and the traced server only, running as the image's non-root "node" user ----
 FROM node:${NODE_VERSION}-bookworm-slim AS final
