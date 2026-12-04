@@ -361,14 +361,16 @@ internal sealed class ImportPunchesCommandHandler(
 
     private static DateTime? ParseTime(string text)
     {
-        if (DateTimeOffset.TryParseExact(text, OffsetFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var instant))
-        {
-            return instant.UtcDateTime;
-        }
-
+        // Wall-clock times first: "K" also matches an empty offset, and DateTimeOffset would then assume the
+        // server's own time zone instead of Dhaka's.
         if (DateTime.TryParseExact(text, LocalFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var local))
         {
             return BusinessTime.ToUtc(DateTime.SpecifyKind(local, DateTimeKind.Unspecified));
+        }
+
+        if (DateTimeOffset.TryParseExact(text, OffsetFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var instant))
+        {
+            return instant.UtcDateTime;
         }
 
         return null;
