@@ -26,10 +26,12 @@ public static class OutboxSerializer
 
 /// <summary>An email about a notification, ready for the transport.</summary>
 /// <param name="RecipientUserId">The recipient's user PublicId, for logs (never log <paramref name="To"/>).</param>
-public sealed record NotificationEmail(Guid RecipientUserId, string To, string Subject, string TextBody)
+/// <param name="Kind">The notification's type (<c>LeaveSubmitted</c>, …), for logs: the subject may name an employee.</param>
+public sealed record NotificationEmail(Guid RecipientUserId, string Kind, string To, string Subject, string TextBody)
 {
-    // The address is personal data: keep it out of anything that logs the record.
-    public override string ToString() => $"NotificationEmail {{ RecipientUserId = {RecipientUserId}, Subject = {Subject} }}";
+    // The address, and the subject and body (which may name an employee), are personal data: keep them out of
+    // anything that logs the record.
+    public override string ToString() => $"NotificationEmail {{ RecipientUserId = {RecipientUserId}, Kind = {Kind} }}";
 }
 
 /// <summary>

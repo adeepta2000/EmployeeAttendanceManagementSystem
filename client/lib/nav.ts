@@ -14,6 +14,8 @@ export type NavItem = {
   available: boolean
   /** Other path prefixes that highlight this item. */
   matches?: string[]
+  /** Highlight on this path only, not on the paths below it (My dashboard at /dashboard vs /dashboard/team). */
+  exact?: boolean
 }
 
 export type NavGroup = { id: string; items: NavItem[] }
@@ -23,8 +25,13 @@ const P = Permissions
 export const navigation: NavGroup[] = [
   {
     id: "home",
-    // My Dashboard (screen 5) is the punch screen plus the month: for anyone with an employee record to punch for.
-    items: [{ id: "dashboard", href: "/dashboard", rule: { all: [P.Attendance.Punch] }, available: true }],
+    // The rail entry opens the first one a user has, so HR lands on the company, a manager on their team and
+    // everyone else on My Dashboard (screen 5: the punch screen plus the month).
+    items: [
+      { id: "hrDashboard", href: "/dashboard/company", rule: { all: [P.Report.View, P.Scope.Company] }, available: true },
+      { id: "teamDashboard", href: "/dashboard/team", rule: { all: [P.Report.View, P.Leave.Approve] }, available: true },
+      { id: "dashboard", href: "/dashboard", exact: true, rule: { all: [P.Attendance.Punch] }, available: true },
+    ],
   },
   {
     id: "attendance",
@@ -36,7 +43,7 @@ export const navigation: NavGroup[] = [
       { id: "musterRoll", href: "/attendance/muster", rule: { all: [P.Report.View] }, available: true },
       { id: "processing", href: "/attendance/processing", rule: { all: [P.Attendance.Process] }, available: true },
       { id: "regularizations", href: "/attendance/regularizations", rule: { all: [P.Regularization.Approve] }, available: true },
-      { id: "punchImport", href: "/attendance/import", rule: { all: [P.Attendance.Import] }, available: false },
+      { id: "punchImport", href: "/attendance/import", rule: { all: [P.Attendance.Import] }, available: true },
       { id: "periodLock", href: "/attendance/periods", rule: { all: [P.Period.Lock] }, available: true },
     ],
   },
@@ -98,9 +105,10 @@ export const navigation: NavGroup[] = [
   {
     id: "admin",
     items: [
-      { id: "users", href: "/admin/users", rule: { all: [P.User.Manage] }, available: false },
-      { id: "auditLog", href: "/admin/audit", rule: { all: [P.Audit.Read] }, available: false },
-      { id: "settings", href: "/admin/settings", rule: { all: [P.Settings.Write] }, available: false },
+      { id: "users", href: "/admin/users", rule: { all: [P.User.Manage] }, available: true },
+      { id: "auditLog", href: "/admin/audit", rule: { all: [P.Audit.Read] }, available: true },
+      // Settings (grace defaults, notifications) for IT; the overtime rules on the same screen for HR managers.
+      { id: "settings", href: "/admin/settings", rule: { any: [P.Settings.Write, P.Overtime.Configure] }, available: true },
     ],
   },
 ]
@@ -114,11 +122,19 @@ export function navigationFor(permissions: Iterable<string>): NavGroup[] {
 }
 
 export function isActive(item: NavItem, pathname: string): boolean {
-  return [item.href, ...(item.matches ?? [])].some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
+  if (item.exact && pathname === item.href) return true
+  return [...(item.exact ? [] : [item.href]), ...(item.matches ?? [])].some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  )
 }
 
-/** Groups that are a single screen: the rail names them after that screen and the band has no section menu. */
-export const SINGLE_SCREEN_GROUPS: ReadonlySet<string> = new Set(["home", "approvals", "reports"])
+/**
+ * A group the user has one screen of: the rail names it after that screen and the band has no section menu.
+ * Groups are filtered per user, so Dashboard is one screen for an employee and three for HR.
+ */
+export function isSingleScreen(group: NavGroup): boolean {
+  return group.items.length === 1
+}
 
 /** The group that holds the screen at `pathname`: the rail highlights it and the band lists its screens. */
 export function activeGroup(groups: NavGroup[], pathname: string): NavGroup | undefined {

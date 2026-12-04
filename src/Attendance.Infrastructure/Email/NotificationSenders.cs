@@ -44,7 +44,8 @@ internal sealed class SmtpNotificationSender(IOptions<EmailOptions> options, ILo
         }
 
         await client.SendMailAsync(message, cancellationToken);
-        logger.LogInformation("Sent notification email {Subject} to user {UserId}", email.Subject, email.RecipientUserId);
+        // The subject may name an employee (full PII stays out of logs, spec §2.6), so the log names the kind only.
+        logger.LogInformation("Sent {NotificationKind} notification email to user {UserId}", email.Kind, email.RecipientUserId);
     }
 }
 
@@ -57,7 +58,9 @@ internal sealed class LoggingNotificationSender(ILogger<LoggingNotificationSende
     public Task SendAsync(NotificationEmail email, CancellationToken cancellationToken)
     {
         logger.LogInformation(
-            "Notification email {Subject} for user {UserId} not sent: Email:NotificationTransport is Log", email.Subject, email.RecipientUserId);
+            "{NotificationKind} notification email for user {UserId} not sent: Email:NotificationTransport is Log",
+            email.Kind,
+            email.RecipientUserId);
         return Task.CompletedTask;
     }
 }

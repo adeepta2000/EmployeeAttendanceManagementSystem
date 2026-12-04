@@ -31,11 +31,13 @@ public sealed class LeaveBalancesController : ApiControllerBase
 
     /// <summary>Sets an employee's granted days of a leave type for a year, opening the balance if needed.</summary>
     /// <response code="400">Invalid figures, figures below the days already taken or pending, or an employee or leave type not found.</response>
+    /// <response code="403">Your own balance (<c>leave_balance.self_change</c>): someone else in HR sets it.</response>
     /// <response code="409">A leave application moved days on the balance at the same moment: try again.</response>
     [HttpPut]
     [Authorize(Policy = Permissions.Leave.Configure)]
     [ProducesResponseType<LeaveBalanceDto>(StatusCodes.Status200OK, "application/json")]
     [ProducesResponseType<HttpValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     public async Task<IActionResult> Set(
         SetLeaveBalanceRequest request,

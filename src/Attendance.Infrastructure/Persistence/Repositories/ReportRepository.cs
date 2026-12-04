@@ -151,6 +151,12 @@ internal sealed class ReportRepository(AttendanceDbContext db) : IReportReposito
                 d.LateInMinutes,
                 d.WorkedMinutes,
                 d.OtMinutes,
+                d.LeaveApplication == null
+                    ? null
+                    : d.LeaveApplication.Days
+                        .Where(leaveDay => leaveDay.LeaveDate == d.AttendanceDate)
+                        .Select(leaveDay => (LeaveDayPortion?)leaveDay.DayPortion)
+                        .FirstOrDefault(),
                 d.LeaveApplication == null ? null : (bool?)d.LeaveApplication.LeaveType.IsPaid))
             .ToListAsync(cancellationToken);
     }

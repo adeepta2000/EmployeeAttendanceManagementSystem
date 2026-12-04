@@ -48,7 +48,7 @@ public sealed record DailyRegisterReportDto(
 
 // FR-9.2 Monthly Muster Roll
 
-/// <param name="Paid">Paid days: present, paid leave, weekly offs and holidays count 1, half days ½.</param>
+/// <param name="Paid">Paid days (<see cref="Domain.Reporting.PaidDays"/>): present, paid leave, weekly offs and holidays count 1, half days ½; with half-day leave the leave half counts only if the leave is paid (BR-11).</param>
 /// <param name="NotProcessed">Days of employment with no processed attendance yet.</param>
 public sealed record MusterRollTotalsDto(
     int Present, int Late, int HalfDay, int Absent, int Leave, int WeeklyOff, int Holiday, int Pending, int NotProcessed,

@@ -1,0 +1,40 @@
+# Vulnerable components (spec §2.6): weekly update PRs for every ecosystem the build uses.
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      nuget:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /client
+    schedule:
+      interval: weekly
+    groups:
+      npm:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      # Pinned on purpose: TanStack Table stays on v8, and later @hookform/resolvers 5.x conflict with Zod 4.
+      - dependency-name: "@tanstack/react-table"
+        update-types: [version-update:semver-major]
+      - dependency-name: "@hookform/resolvers"
+
+  - package-ecosystem: docker
+    directories: [/src/Attendance.Api, /client]
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

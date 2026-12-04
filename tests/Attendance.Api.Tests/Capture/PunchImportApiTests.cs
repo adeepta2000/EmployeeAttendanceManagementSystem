@@ -40,7 +40,7 @@ public sealed class PunchImportApiTests(AttendanceApiFactory api)
         var second = await (await admin.ImportPunchesAsync("gate-1-2026-11-25.csv", csv)).ReadAsync<PunchImportResult>();
         var countAfterSecond = await api.CountPunchesAsync(rafiq, salma);
 
-        first.Should().BeEquivalentTo(new PunchImportResult(TotalRows: 4, Imported: 4, Duplicates: 0, Failed: 0, Errors: []));
+        first.Should().BeEquivalentTo(new { TotalRows = 4, Imported = 4, Duplicates = 0, Failed = 0, Errors = Array.Empty<PunchImportError>(), DryRun = false });
         countAfterFirst.Should().Be(4);
 
         second.Imported.Should().Be(0);

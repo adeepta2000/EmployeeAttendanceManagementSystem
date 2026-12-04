@@ -9,6 +9,10 @@ const nextConfig: NextConfig = {
   // incompatible with a prerendered static shell.
   poweredByHeader: false,
 
+  // The Docker image (client/Dockerfile) builds with NEXT_OUTPUT=standalone: a self-contained server.js with
+  // only the node_modules it traces. Local `npm run build` / `npm start` are unchanged.
+  ...(process.env.NEXT_OUTPUT === "standalone" ? { output: "standalone" as const } : {}),
+
   turbopack: {
     rules: {
       "*.css": {

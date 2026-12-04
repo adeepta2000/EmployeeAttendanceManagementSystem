@@ -1,6 +1,7 @@
 using System.Net;
 using Attendance.Api.Tests.Infrastructure;
 using Attendance.Application.Leave;
+using Attendance.Domain.Identity;
 using Attendance.Infrastructure.Persistence.Seeding;
 using Attendance.Shared.Paging;
 using FluentAssertions;
@@ -134,6 +135,46 @@ public sealed class LeaveSetupApiTests(AttendanceApiFactory api)
             employeeId = team.EmployeeRecord.PublicId, leaveTypeId = team.LeaveType.PublicId, year = 2041,
             openingDays = 4m, accruedDays = 0m, carriedForwardDays = 0m, adjustmentDays = 0m,
         })).ReadProblemCodeAsync(HttpStatusCode.BadRequest)).Should().Be("leave_balance.invalid");
+    }
+
+    [Fact]
+    public async Task Setting_a_balance_outside_the_callers_scope_is_refused_and_changes_nothing_IDOR()
+    {
+        // A team lead who may configure leave, but only for their own reporting tree (no company scope).
+        var team = await LeaveTeam.CreateAsync(api, 2041, balanceDays: 12);
+        var lead = await api.CreateEmployeeAsync(await api.CreateOrgAsync());
+        using var leadSession = await api.SignInAsync(
+            await api.CreateRoleAsync(Permissions.Leave.Configure, Permissions.Employee.Read), lead);
+
+        var response = await leadSession.PutAsync("/api/leave-balances", new
+        {
+            employeeId = team.EmployeeRecord.PublicId, leaveTypeId = team.LeaveType.PublicId, year = 2041,
+            openingDays = 99m, accruedDays = 0m, carriedForwardDays = 0m, adjustmentDays = 0m,
+        });
+
+        (await response.ReadProblemCodeAsync(HttpStatusCode.BadRequest)).Should().Be("leave_balance.employee_not_found");
+        (await team.Hr.BalanceAsync(team.EmployeeRecord, team.LeaveType, 2041)).AvailableDays.Should().Be(12m, "nothing changed");
+    }
+
+    [Fact]
+    public async Task Nobody_sets_their_own_balance_even_with_company_scope()
+    {
+        var org = await api.CreateOrgAsync();
+        var officer = await api.CreateEmployeeAsync(org);
+        var colleague = await api.CreateEmployeeAsync(org);
+        using var hr = await api.SignInAsync(SystemRoles.HRManager, officer);
+        var leaveType = await hr.CreateLeaveTypeAsync();
+        object Body(TestEmployee employee) => new
+        {
+            employeeId = employee.PublicId, leaveTypeId = leaveType.PublicId, year = 2041,
+            openingDays = 30m, accruedDays = 0m, carriedForwardDays = 0m, adjustmentDays = 0m,
+        };
+
+        (await (await hr.PutAsync("/api/leave-balances", Body(officer))).ReadProblemCodeAsync(HttpStatusCode.Forbidden))
+            .Should().Be("leave_balance.self_change");
+        (await hr.PutAsync("/api/leave-balances", Body(colleague))).StatusCode.Should().Be(HttpStatusCode.OK, "anyone else's is fine");
+        (await (await hr.GetAsync($"/api/leave-balances?year=2041&employeeId={officer.PublicId}")).ReadAsync<PagedResult<LeaveBalanceDto>>())
+            .Items.Should().BeEmpty("the refused balance was never opened");
     }
 
     [Fact]

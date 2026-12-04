@@ -1,0 +1,127 @@
+# restore → vulnerable-package gate → build → unit tests → integration tests (Testcontainers, real SQL
+# Server) → docker build → a fresh `docker compose up` smoke test (spec §2.8). Deployment isn't wired up yet.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
+  CONFIGURATION: Release
+
+jobs:
+  backend:
+    name: API · build and test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', '**/*.csproj', 'global.json') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Restore
+        run: dotnet restore Attendance.sln
+
+      # `dotnet list package --vulnerable` exits 0 even when it finds something, so read its JSON report and
+      # fail on any vulnerable package (direct or transitive, any severity) or on a project it couldn't check.
+      - name: Fail on vulnerable packages
+        run: |
+          dotnet list Attendance.sln package --vulnerable --include-transitive
+          dotnet list Attendance.sln package --vulnerable --include-transitive --format json > vulnerable-packages.json
+          vulnerable=$(jq '[.projects[].frameworks[]? | (.topLevelPackages // [])[], (.transitivePackages // [])[]
+                            | select((.vulnerabilities // []) | length > 0)] | length' vulnerable-packages.json)
+          problems=$(jq '(.problems // []) | length' vulnerable-packages.json)
+          if [ "$vulnerable" -ne 0 ] || [ "$problems" -ne 0 ]; then
+            echo "::error::$vulnerable vulnerable package(s), $problems problem(s); see the report above"
+            jq '.problems // empty' vulnerable-packages.json
+            exit 1
+          fi
+          echo "No vulnerable packages."
+
+      - name: Build
+        run: dotnet build Attendance.sln --no-restore --configuration $CONFIGURATION
+
+      - name: Unit tests (domain)
+        run: dotnet test --project tests/Attendance.Domain.Tests/Attendance.Domain.Tests.csproj --no-build --configuration $CONFIGURATION
+
+      - name: Unit tests (application)
+        run: dotnet test --project tests/Attendance.Application.Tests/Attendance.Application.Tests.csproj --no-build --configuration $CONFIGURATION
+
+      # ATTENDANCE_TEST_SQLSERVER is unset, so the tests start SQL Server with Testcontainers on the runner's Docker.
+      - name: Pull the SQL Server test image
+        run: docker pull mcr.microsoft.com/mssql/server:2022-CU27-ubuntu-22.04
+
+      - name: Integration tests (API, real SQL Server)
+        run: dotnet test --project tests/Attendance.Api.Tests/Attendance.Api.Tests.csproj --no-build --configuration $CONFIGURATION
+
+  client:
+    name: Client · lint and typecheck
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run typecheck
+
+  docker:
+    name: Docker · build and compose smoke test
+    needs: [backend, client]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      # Throwaway secrets for this run only.
+      - name: Write .env
+        run: |
+          {
+            echo "MSSQL_SA_PASSWORD=Ci-$(openssl rand -hex 12)-Aa1"
+            echo "JWT_SIGNING_KEY=$(openssl rand -hex 32)"
+            echo "DEMO_PASSWORD=demo-$(openssl rand -hex 8)"
+          } > .env
+
+      - name: Build images
+        run: docker compose build
+
+      - name: docker compose up on a fresh machine
+        run: bash scripts/compose-smoke-test.sh
+
+      - name: Logs
+        if: always()
+        run: docker compose logs --no-color --timestamps
+
+      - name: Tear down
+        if: always()
+        run: docker compose down --volumes

@@ -10,8 +10,16 @@ using Attendance.Infrastructure.Persistence;
 using Hangfire;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
+using System.Net;
 using Serilog;
+using Serilog.Events;
 using Serilog.Formatting.Compact;
+
+// The container image's HEALTHCHECK: probe the API running in this container, without building a host.
+if (args.Contains(ContainerCommands.HealthProbe))
+{
+    return await ContainerCommands.ProbeHealthAsync(CancellationToken.None);
+}
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -48,10 +56,17 @@ builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = 
     context.ProblemDetails.Extensions["correlationId"] = context.HttpContext.TraceIdentifier);
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
-// Trust X-Forwarded-For only from loopback proxies (the default) so the client IP used for rate
-// limiting and session metadata can't be spoofed. Add the BFF's address to KnownProxies when deployed.
+// Trust X-Forwarded-For only from loopback proxies (the default) plus the addresses listed in
+// ForwardedHeaders:KnownProxies (the BFF's, when it runs on another host or container), so the client IP
+// used for rate limiting and session metadata can't be spoofed.
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
-    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto);
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    foreach (var proxy in builder.Configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>() ?? [])
+    {
+        options.KnownProxies.Add(IPAddress.Parse(proxy));
+    }
+});
 
 builder.Services.AddJwtAuthentication();
 builder.Services.AddPermissionAuthorization();
@@ -60,12 +75,24 @@ builder.Services.AddSwaggerWithJwt();
 
 var app = builder.Build();
 
-// Startup guard: apply pending migrations and seed reference data before serving any request.
+// Startup guard: apply pending migrations (unless Database:MigrateOnStartup is off) and seed reference data
+// before serving any request. With --migrate-only that is all this process does (the compose "migrate" step).
 await app.Services.InitializeDatabaseAsync(app.Lifetime.ApplicationStopping);
+if (args.Contains(ContainerCommands.MigrateOnly))
+{
+    await app.DisposeAsync();
+    return 0;
+}
 
 app.UseForwardedHeaders();
+app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseMiddleware<CorrelationIdMiddleware>();
-app.UseSerilogRequestLogging();
+
+// Container health probes hit /health every few seconds; keep them out of the request log.
+app.UseSerilogRequestLogging(options => options.GetLevel = (context, _, exception) =>
+    exception is not null || context.Response.StatusCode > 499 ? LogEventLevel.Error
+    : context.Request.Path.StartsWithSegments("/health") ? LogEventLevel.Verbose
+    : LogEventLevel.Information);
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
@@ -101,4 +128,5 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
     Predicate = check => check.Tags.Contains(Attendance.Infrastructure.DependencyInjection.ReadinessTag),
 }).AllowAnonymous();
 
-app.Run();
+await app.RunAsync();
+return 0;

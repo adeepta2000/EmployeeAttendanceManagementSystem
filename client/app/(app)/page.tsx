@@ -4,8 +4,8 @@ import { getSession } from "@/lib/bff/server-session"
 import { navigationFor } from "@/lib/nav"
 
 /**
- * Home: the first screen in the user's menu that exists, which is My Dashboard for anyone who punches. The
- * HR and team dashboards arrive in Phase 7; an account with no such screen gets its own record.
+ * Home: the first screen in the user's menu that exists: the HR dashboard for HR, the team dashboard for a
+ * manager, My Dashboard for anyone else who punches. An account with none of them gets its own record.
  */
 export default async function HomePage() {
   const session = await getSession()

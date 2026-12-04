@@ -76,8 +76,9 @@ public sealed class LeaveWorkflowApiTests(AttendanceApiFactory api)
         var org = await api.CreateOrgAsync();
         var officer = await api.CreateEmployeeAsync(org);
         using var hr = await api.SignInAsync(SystemRoles.HRManager, officer);
+        using var anotherHr = await api.SignInAsync(SystemRoles.HRManager);
         var leaveType = await hr.CreateLeaveTypeAsync(requiresHrApproval: true);
-        await hr.SetBalanceAsync(officer, leaveType, Year, 10);
+        await anotherHr.SetBalanceAsync(officer, leaveType, Year, 10); // nobody sets their own balance
         var own = await hr.ApplyAsync(leaveType, From, To);
 
         (await (await hr.PostAsync($"/api/leave-applications/{own.PublicId}/approve")).ReadProblemCodeAsync(HttpStatusCode.Forbidden))

@@ -82,7 +82,11 @@
     "oneHalfOnly": "A one-day application is the first half or the second half, not both.",
     "attachmentType": "Attach a PDF, PNG or JPEG file.",
     "attachmentSize": "Attach a file of at most {max} MB.",
-    "unlockReason": "Say why the month must be reopened: it goes to the audit log with the unlock."
+    "unlockReason": "Say why the month must be reopened: it goes to the audit log with the unlock.",
+    "chooseRole": "Choose at least one role.",
+    "reasonRequired": "Say why: the reason is kept in the audit log with the change.",
+    "number": "Enter a number.",
+    "multiplier": "Enter a rate above 0 and at most 99.99, with at most two decimals (e.g. 1.5)."
   },
   "auth": {
     "login": {
@@ -167,6 +171,16 @@
     "desktopOnly": {
       "title": "Open this on a larger screen",
       "body": "Setup and master-data screens need a window at least 900 pixels wide: a desktop or laptop. Widen the window, or on a phone use the punch, attendance and leave screens instead."
+    },
+    "notifications": {
+      "trigger": "Notifications",
+      "triggerUnread": "Notifications, {count} unread",
+      "title": "Notifications",
+      "markAllRead": "Mark all read",
+      "empty": "No notifications yet. Approvals waiting for you, decisions on your requests and finished exports appear here.",
+      "listLabel": "Latest notifications",
+      "unread": "Unread",
+      "ago": "{time} ago"
     }
   },
   "nav": {
@@ -178,10 +192,11 @@
       "leave": "Leave",
       "overtime": "Overtime",
       "setup": "Setup",
-      "admin": "Admin"
+      "admin": "Admin",
+      "home": "Dashboard"
     },
     "items": {
-      "dashboard": "Dashboard",
+      "dashboard": "My dashboard",
       "myAttendance": "My attendance",
       "register": "Register",
       "musterRoll": "Muster roll",
@@ -207,7 +222,9 @@
       "auditLog": "Audit log",
       "settings": "Settings",
       "punch": "Punch",
-      "myRequests": "My requests"
+      "myRequests": "My requests",
+      "hrDashboard": "HR dashboard",
+      "teamDashboard": "My team"
     }
   },
   "table": {
@@ -1521,6 +1538,7 @@
       "title": "Leave ledger",
       "description": "How each balance came to be: what was granted and what every application took.",
       "openYear": "Open {year} balances",
+      "ownBalanceReadOnly": "This is your own ledger, so you can't change its balances. Someone else in HR sets them.",
       "filtersLabel": "Choose the ledger",
       "employeePlaceholder": "All employees: pick one for their ledger",
       "typeFilter": "Leave type",
@@ -2164,6 +2182,497 @@
       "reason": "Why does it need to be reopened?",
       "cancel": "Keep it locked",
       "confirm": "Unlock {month}"
+    }
+  },
+  "dashboards": {
+    "company": {
+      "title": "HR dashboard",
+      "intro": "Today, the last 30 days and what needs your attention, across the company.",
+      "description": "{headcount, plural, one {# employee} other {# employees}} across the company: today live from the punches, the last 30 days from processing."
+    },
+    "team": {
+      "title": "My team",
+      "intro": "Today, the last 30 days and what needs your attention, for your team.",
+      "descriptionDirect": "{headcount, plural, =0 {Nobody reports to you directly} one {# person reports to you directly} other {# people report to you directly}}: today live from the punches.",
+      "descriptionTree": "{headcount, plural, =0 {Nobody in your reporting tree} one {# person in your reporting tree} other {# people in your reporting tree}}: today live from the punches.",
+      "scopeLabel": "Whose day to show",
+      "scope": {
+        "direct": "Direct reports",
+        "tree": "Whole team"
+      },
+      "empty": "Nobody reports to you here. When HR sets you as someone's reporting manager, their day shows on this screen. Try “Whole team” to include your reports' reports."
+    },
+    "today": {
+      "title": "Today",
+      "asOf": "{date}, as of {time}",
+      "present": "Present",
+      "late": "Late",
+      "absent": "Absent",
+      "onLeave": "On leave",
+      "presentNote": "of {expected} expected",
+      "lateNote": "{share} of those present",
+      "absentNote": "{count, plural, =0 {past their start, no punch} other {plus # not in yet}}",
+      "onLeaveNote": "{count, plural, =0 {nobody off today} one {# more on a day off} other {# more on a day off}}",
+      "notYetIn": "{count, plural, one {# person hasn't punched in yet but isn't late either.} other {# people haven't punched in yet but aren't late either.}} <link>See who</link>"
+    },
+    "trend": {
+      "title": "Attendance, last 30 days",
+      "intro": "Processed days, ending yesterday.",
+      "range": "{from} to {to}, processed days only. Today joins after tonight's processing.",
+      "average": "30-day rate {rate}",
+      "empty": "No processed days in the last 30 days yet. Run processing, or wait for tonight's run.",
+      "rate": "Attendance {rate}",
+      "counts": "{present} present ({late} late) · {absent} absent · {leave} on leave",
+      "pending": "{count, plural, one {# day still pending} other {# days still pending}}",
+      "tableCaption": "Daily attendance rate for the last 30 days",
+      "date": "Date",
+      "rateColumn": "Attendance rate",
+      "presentColumn": "Present",
+      "absentColumn": "Absent"
+    },
+    "departments": {
+      "title": "By department",
+      "intro": "Attendance rate over the same 30 days, worst first.",
+      "empty": "No department has processed days in the last 30 days.",
+      "listLabel": "Departments by attendance rate, worst first",
+      "rowLabel": "{name}: {rate}",
+      "tooltip": "{present} present · {halfDay} half days · {absent} absent · {leave} on leave"
+    },
+    "attention": {
+      "title": "Needs your attention",
+      "intro": "What is waiting on someone. Each opens the screen that clears it.",
+      "approvals": "Pending approvals",
+      "approvalsDetail": "{leave} leave · {corrections} corrections · {overtime} overtime",
+      "openApprovals": "Open the approvals inbox",
+      "capBreaches": "Overtime above a cap",
+      "capBreachesDetail": "Held from payroll until HR releases or rejects them (since {from})",
+      "openOtReview": "Open OT review",
+      "anomalies": "Unresolved anomalies",
+      "anomaliesDetail": "Processed days with a missing or odd punch, last 30 days",
+      "openRegister": "Open the register, filtered to anomalies",
+      "unprocessed": "Unprocessed dates",
+      "unprocessedDetail": "{days, plural, one {# employee-day} other {# employee-days}} with no closed attendance",
+      "openProcessing": "Open processing for these dates",
+      "dateMissing": "{date}: {missing}",
+      "more": "+{count} more",
+      "nothing": "Nothing waiting",
+      "clear": "All clear"
+    },
+    "live": {
+      "close": "Close",
+      "description": "{date} · {count, plural, one {# person} other {# people}}",
+      "title": {
+        "Present": "Present today",
+        "Late": "Late today",
+        "Absent": "Absent today",
+        "OnLeave": "On leave today",
+        "NotYetIn": "Not in yet"
+      },
+      "explain": {
+        "Present": "Everyone with a punch in today's window so far, late arrivals included.",
+        "Late": "First punch more than the grace period after their shift start.",
+        "Absent": "Expected today, past their start and grace, with no punch yet. Live, so this can still change.",
+        "OnLeave": "Approved full-day leave today.",
+        "NotYetIn": "Expected today with no punch yet, but their start (plus grace) hasn't passed, or they have no shift to tell."
+      },
+      "empty": {
+        "Present": "Nobody has punched in yet today.",
+        "Late": "Nobody came in late today.",
+        "Absent": "Nobody is absent so far today.",
+        "OnLeave": "Nobody is on leave today.",
+        "NotYetIn": "Everyone expected has punched in."
+      },
+      "employee": "Employee",
+      "status": "Status",
+      "firstPunch": "First punch",
+      "notYetIn": "Not in yet",
+      "shiftStart": "shift {time}",
+      "footer": "Live from today's punches. The register shows today after tonight's processing.",
+      "openRegister": "Open the register"
+    }
+  },
+  "admin": {
+    "users": {
+      "title": "Users & roles",
+      "descriptionUsers": "Who can sign in, and with which roles. New accounts get an email to choose their own password.",
+      "descriptionRoles": "What each role may do. Changes reach people at their next sign-in or token refresh (within 15 minutes).",
+      "tabs": {
+        "users": "Users",
+        "roles": "Roles & permissions"
+      },
+      "search": "Search accounts",
+      "searchPlaceholder": "Email, employee code or name",
+      "statusFilter": "Status",
+      "status": {
+        "all": "All accounts",
+        "active": "Active",
+        "inactive": "Deactivated"
+      },
+      "roleFilter": "Role",
+      "allRoles": "All roles",
+      "add": "Add account",
+      "caption": "User accounts",
+      "columns": {
+        "account": "Account",
+        "roles": "Roles",
+        "status": "Status",
+        "lastLogin": "Last sign-in"
+      },
+      "noEmployee": "No employee record",
+      "never": "Never",
+      "empty": "No accounts yet. Add one for each person who signs in.",
+      "emptyFiltered": "No account matches these filters. Clear the search or choose another role.",
+      "standing": {
+        "active": "Active",
+        "invited": "Invited",
+        "locked": "Locked",
+        "inactive": "Deactivated"
+      },
+      "sheet": {
+        "close": "Close",
+        "loading": "Loading…",
+        "status": "Status",
+        "lockedUntil": "until {time}",
+        "employee": "Employee",
+        "noEmployee": "None (an account with no employee record, e.g. IT)",
+        "lastLogin": "Last sign-in",
+        "never": "Never signed in",
+        "created": "Created",
+        "password": "Password",
+        "mustChange": "Must choose a new one at the next sign-in",
+        "selfNotice": "This is your own account. You can't change your own roles or status: ask another administrator (separation of duties).",
+        "roles": "Roles",
+        "rolesNote": "At least one. The person gets the new permissions at their next token refresh (within 15 minutes).",
+        "saveRoles": "Save roles",
+        "undo": "Undo",
+        "atLeastOne": "Keep at least one role. To stop someone signing in, deactivate the account.",
+        "rolesSaved": "Roles saved.",
+        "sendReset": "Send password reset link",
+        "resetSent": "A reset link is on its way to {email}.",
+        "unlock": "Unlock",
+        "unlocked": "Account unlocked.",
+        "deactivate": "Deactivate",
+        "activate": "Activate",
+        "activated": "Account activated. They can sign in again."
+      },
+      "deactivate": {
+        "title": "Deactivate {name}?",
+        "description": "They are signed out everywhere at once and can't sign in until someone activates the account again. Nothing they did is deleted.",
+        "reason": "Reason",
+        "cancel": "Keep active",
+        "confirm": "Deactivate account",
+        "done": "{email} can no longer sign in."
+      },
+      "create": {
+        "title": "Add an account",
+        "description": "Nobody types a password here: the account gets an email with a link to choose one, valid for three days.",
+        "employee": "Employee",
+        "searchPlaceholder": "Search employees without an account by code or name",
+        "results": "Employees without an account",
+        "noMatches": "No employee without an account matches. Check the code, or add the employee first.",
+        "withoutEmployee": "Create an account with no employee record (e.g. IT)",
+        "noEmployeeChosen": "No employee record: an IT or system account",
+        "chooseEmployee": "Choose the employee this account signs in for, or say it has none.",
+        "change": "Change",
+        "email": "Email",
+        "emailHint": "The sign-in name, and where the invitation goes.",
+        "roles": "Roles",
+        "cancel": "Cancel",
+        "confirm": "Create and send invitation",
+        "done": "Account created. The invitation is on its way to {email}."
+      }
+    },
+    "roles": {
+      "intro": "Tick a box to grant a permission to a role. Changes are drafted until you review and save them.",
+      "add": "Add role",
+      "caption": "Permissions granted by each role",
+      "permission": "Permission",
+      "edit": "Rename {name}",
+      "holders": "{count, plural, =0 {no active accounts} one {# account} other {# accounts}}",
+      "yours": "yours",
+      "cell": "{role}: {permission}",
+      "selfGrant": "You hold this role, so you can take permissions away from it but not add them. Ask another administrator.",
+      "pending": "Unsaved permission changes",
+      "pendingSummary": "{roles, plural, one {# role} other {# roles}} changed: {added} added, {removed} removed.",
+      "discard": "Discard",
+      "review": "Review and save",
+      "modules": {
+        "Org": "Organization",
+        "Shift": "Shifts & calendar",
+        "Attendance": "Attendance",
+        "Leave": "Leave",
+        "OT": "Overtime",
+        "Reporting": "Reports",
+        "Identity": "Administration"
+      },
+      "confirm": {
+        "title": "Save permission changes",
+        "description": "Each role below changes as listed.",
+        "role": "{name} ({count, plural, one {# account} other {# accounts}})",
+        "adds": "Adds:",
+        "removes": "Removes:",
+        "nextRefresh": "People holding these roles get the change at their next sign-in or token refresh, within 15 minutes.",
+        "reason": "Why are permissions being taken away?",
+        "failed": "{role} wasn't saved: {message}",
+        "cancel": "Back to the matrix",
+        "confirm": "{count, plural, one {Save # role} other {Save # roles}}",
+        "done": "{count, plural, one {# role saved.} other {# roles saved.}}"
+      },
+      "dialog": {
+        "addTitle": "Add a role",
+        "addDescription": "It starts with no permissions: tick them in the matrix afterwards.",
+        "editTitle": "Rename {name}",
+        "editDescription": "The name and description people see when roles are assigned.",
+        "systemNote": "A built-in role keeps its name; its description can change.",
+        "name": "Name",
+        "descriptionLabel": "Description",
+        "cancel": "Cancel",
+        "save": "Save",
+        "create": "Add role",
+        "saved": "Role saved.",
+        "created": "{name} added. Tick its permissions in the matrix."
+      }
+    },
+    "audit": {
+      "title": "Audit log",
+      "description": "Every change to records and settings: who, when, and the values before and after. Nothing here can be edited or deleted.",
+      "entity": "Record type",
+      "allEntities": "All record types",
+      "recordId": "Record ID",
+      "recordIdPlaceholder": "Record ID",
+      "action": "Action",
+      "allActions": "All actions",
+      "from": "From date",
+      "to": "To date",
+      "byUser": "By {user}",
+      "clear": "Clear filters",
+      "rangeInvalid": "The end date can't be before the start date.",
+      "caption": "Audit log entries, newest first",
+      "columns": {
+        "time": "Time (Asia/Dhaka)",
+        "record": "Record",
+        "action": "Action",
+        "user": "By",
+        "changes": "Fields"
+      },
+      "filterRecord": "Show this record's history",
+      "system": "System",
+      "empty": "Nothing has been recorded yet.",
+      "emptyFiltered": "No entries match these filters. Widen the dates or clear a filter.",
+      "actions": {
+        "Create": "Created",
+        "Update": "Updated",
+        "Delete": "Deleted",
+        "Restore": "Restored",
+        "Lock": "Locked",
+        "Unlock": "Unlocked",
+        "Deactivate": "Deactivated",
+        "Permissions": "Permissions"
+      },
+      "detail": {
+        "close": "Close",
+        "when": "When",
+        "who": "By",
+        "system": "System (a background job)",
+        "ip": "IP address",
+        "correlation": "Correlation ID",
+        "noValues": "This entry has no field values.",
+        "caption": "Old and new values",
+        "field": "Field",
+        "old": "Before",
+        "new": "After",
+        "was": "was",
+        "now": "now",
+        "history": "Show this record's whole history"
+      }
+    },
+    "settings": {
+      "title": "System settings",
+      "description": "Company-wide defaults and rules. Every change is kept in the audit log.",
+      "timeZone": {
+        "title": "Time zone",
+        "fixed": "Business dates, shifts and the nightly processing all run in this zone. It is fixed: changing it would move every stored attendance date."
+      },
+      "shiftDefaults": {
+        "title": "New shift defaults",
+        "intro": "What the shift editor fills in for a new shift. Existing shifts keep their own values."
+      },
+      "notifications": {
+        "title": "Notifications",
+        "intro": "In-app notifications always go out; these choose which also send an email, and whether processing runs notify."
+      },
+      "keys": {
+        "shift_defaultGraceInMinutes": "Late grace",
+        "shift_defaultGraceOutMinutes": "Early-out grace",
+        "shift_defaultPunchWindowBeforeMinutes": "Punch window before the start",
+        "shift_defaultPunchWindowAfterMinutes": "Punch window after the end",
+        "notifications_email_leave": "Email for leave",
+        "notifications_email_regularization": "Email for corrections",
+        "notifications_email_overtime": "Email for overtime",
+        "notifications_processing": "Processing run notices"
+      },
+      "minutes": "minutes",
+      "default": "Default: {value}.",
+      "on": "on",
+      "off": "off",
+      "range": "Enter whole minutes from {min} to {max}.",
+      "readOnly": "Only an administrator with settings access can change these.",
+      "save": "Save changes",
+      "discard": "Discard",
+      "saved": "Settings saved.",
+      "ot": {
+        "title": "Overtime rules",
+        "intro": "One rule per department (or the company default) and day type, from a date. A rule already used by overtime records changes only its name and end date; to change the rate, add a new rule from a later date and the old one ends the day before.",
+        "showRetired": "Show retired",
+        "add": "Add rule",
+        "readOnly": "Only an HR manager with overtime configuration can change the rules.",
+        "empty": "No overtime rules. Without one, no overtime is counted.",
+        "caption": "Overtime rules",
+        "columns": {
+          "rule": "Rule",
+          "dayType": "Day",
+          "multiplier": "Rate",
+          "counting": "Counting",
+          "caps": "Caps",
+          "effective": "Effective",
+          "actions": "Actions"
+        },
+        "companyDefault": "Company default",
+        "retiredLabel": "retired",
+        "working": "Working day",
+        "counting": "after {minimum} min, rounded {mode} to {rounding} min",
+        "modes": {
+          "Down": "down",
+          "Nearest": "to the nearest"
+        },
+        "preApproved": "Pre-approved only",
+        "caps": "{daily} a day · {monthly} a month",
+        "none": "no cap",
+        "between": "{from} to {to}",
+        "since": "from {from}",
+        "edit": "Edit {name}",
+        "retire": "Retire {name}",
+        "restore": "Restore {name}",
+        "retired": "{name} retired. Dates processed from now on don't use it.",
+        "restored": "{name} restored.",
+        "saved": "{name} saved.",
+        "created": "{name} added.",
+        "form": {
+          "addTitle": "Add an overtime rule",
+          "addDescription": "It applies to dates processed from its start. If an open-ended rule for the same department and day exists, it ends the day before.",
+          "editTitle": "Edit {name}",
+          "editDescription": "If overtime was already calculated with this rule, only its name and end date can change.",
+          "name": "Name",
+          "department": "Department",
+          "companyDefault": "Company default (every department without its own rule)",
+          "dayType": "Day type",
+          "dayTypes": {
+            "Working": "Working day",
+            "WeeklyOff": "Weekly off",
+            "Holiday": "Holiday"
+          },
+          "multiplier": "Rate",
+          "minimum": "Counts after",
+          "minimumHint": "Minutes past the shift end before any overtime counts (BR-05).",
+          "rounding": "Round to",
+          "roundingMode": "Rounding",
+          "min": "min",
+          "dailyCap": "Daily cap",
+          "monthlyCap": "Monthly cap",
+          "capHint": "Blank for no cap. Overtime above it is held for HR (BR-07).",
+          "effectiveFrom": "Effective from",
+          "effectiveTo": "Effective to",
+          "effectiveToHint": "Blank: until replaced.",
+          "preApproval": "Only pre-approved overtime counts",
+          "preApprovalHint": "On: overtime counts only up to what a manager authorized before the day (FR-5.5).",
+          "historyNote": "Records already calculated keep the rule they were calculated with; this changes dates processed from now on.",
+          "cancel": "Cancel",
+          "save": "Save rule",
+          "create": "Add rule"
+        }
+      }
+    }
+  },
+  "punchImport": {
+    "title": "Punch import",
+    "description": "Import punches from a biometric device export. Check the file first: nothing is saved until you import it.",
+    "steps": {
+      "label": "Import steps",
+      "choose": "Choose a file",
+      "preview": "Check the preview",
+      "done": "Imported"
+    },
+    "problems": {
+      "type": "Choose a .csv or .json export from the device.",
+      "size": "The file is larger than 5 MB. Split the export by date and import each part.",
+      "empty": "The file is empty. Export it from the device again."
+    },
+    "choose": {
+      "title": "Choose the device export",
+      "intro": "A .csv with a header row, or .json, up to 5 MB and 20,000 rows. Importing the same file twice adds nothing: punches already stored are skipped.",
+      "drop": "Drop the file here, or click to choose it",
+      "limits": ".csv or .json, up to 5 MB",
+      "size": "{size} KB",
+      "check": "Check the file",
+      "checking": "Checking…",
+      "nothingSaved": "Checking reads the file and saves nothing."
+    },
+    "format": {
+      "title": "What the file must contain",
+      "columns": "Required columns: EmployeeCode, PunchTime and ExternalRef (the device's record number). Optional: PunchType (In, Out, I, O, blank) and DeviceId. Header names ignore case, spaces, _ and -.",
+      "time": "PunchTime without an offset is Dhaka time; with Z or +06:00 it is converted. Punches in a locked month, before joining or after separation are refused."
+    },
+    "preview": {
+      "title": "Preview of {file}",
+      "summary": "{count, plural, one {# punch} other {# punches}} for {employees, plural, one {# employee} other {# employees}} would import, dated {from} to {to}.",
+      "nothingToImport": "Nothing in this file would import. Check the refused rows below, or choose another file.",
+      "tiles": {
+        "rows": "Rows read",
+        "importable": "Would import",
+        "duplicates": "Already stored",
+        "failed": "Refused"
+      },
+      "duplicatesNote": "{count, plural, one {# punch is} other {# punches are}} already stored or repeated in the file, and will be skipped.",
+      "rows": "Rows",
+      "firstRows": "First {count} rows",
+      "rowsCaption": "Rows that would be imported or skipped",
+      "columns": {
+        "row": "Row",
+        "employee": "Employee",
+        "date": "Date",
+        "time": "Time",
+        "type": "Type",
+        "device": "Device",
+        "outcome": "Outcome"
+      },
+      "types": {
+        "In": "In",
+        "Out": "Out",
+        "Unknown": "Unknown"
+      },
+      "skip": "Skip (already stored)",
+      "import": "Import",
+      "commit": "{count, plural, =0 {Nothing to import} one {Import # punch} other {Import # punches}}",
+      "importing": "Importing…",
+      "another": "Choose another file",
+      "permanent": "Imported punches can't be edited or deleted afterwards; mistakes are corrected with regularizations."
+    },
+    "errors": {
+      "title": "{count, plural, one {# row refused} other {# rows refused}}",
+      "caption": "Rows refused, with the reason",
+      "row": "Row",
+      "employee": "Employee code",
+      "column": "Column",
+      "message": "Why"
+    },
+    "done": {
+      "title": "{count, plural, =0 {Nothing new imported} one {# punch imported} other {# punches imported}}",
+      "summary": "For {employees, plural, one {# employee} other {# employees}}, {from} to {to}. {duplicates} already stored, {failed} refused.",
+      "nothing": "{duplicates} already stored, {failed} refused.",
+      "recalculation": "The dates they cover are being recalculated in the background. Run processing yourself to see the result now.",
+      "process": "Process these dates",
+      "register": "Open the register",
+      "another": "Import another file"
     }
   }
 }

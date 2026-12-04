@@ -74,7 +74,7 @@ internal sealed class PunchLogRepository(AttendanceDbContext db) : IPunchLogRepo
         var codes = employeeCodes.ToArray();
         return await db.Employees
             .Where(e => EF.Parameter(codes).Contains(e.EmployeeCode))
-            .Select(e => new PunchImportEmployee(e.Id, e.EmployeeCode, e.JoiningDate, e.SeparationDate))
+            .Select(e => new PunchImportEmployee(e.Id, e.EmployeeCode, e.FirstName + " " + e.LastName, e.JoiningDate, e.SeparationDate))
             .ToListAsync(cancellationToken);
     }
 

@@ -37,15 +37,31 @@ public sealed record RegularizationDto(
     DateTime CreatedAt);
 
 /// <param name="TotalRows">Data rows in the file.</param>
-/// <param name="Imported">Punches stored by this import.</param>
+/// <param name="Imported">Punches stored by this import; in a dry run, the punches it would store.</param>
 /// <param name="Duplicates">Rows stored by an earlier import, or repeated in the file: skipped, not errors.</param>
 /// <param name="Failed">Rows refused; each has at least one entry in <see cref="Errors"/>.</param>
+/// <param name="DryRun">Nothing was stored: this is the preview of screen 34, for the same file sent again to commit.</param>
+/// <param name="FromDate">The earliest Asia/Dhaka date among the punches (to be) imported; null when there are none.</param>
+/// <param name="Employees">How many employees those punches belong to.</param>
+/// <param name="Preview">The first <see cref="PunchImportResult.PreviewRows"/> accepted rows, in file order, marked if duplicate.</param>
 public sealed record PunchImportResult(
     int TotalRows,
     int Imported,
     int Duplicates,
     int Failed,
-    IReadOnlyList<PunchImportError> Errors);
+    IReadOnlyList<PunchImportError> Errors,
+    bool DryRun = false,
+    DateOnly? FromDate = null,
+    DateOnly? ToDate = null,
+    int Employees = 0,
+    IReadOnlyList<PunchImportPreviewRow>? Preview = null)
+{
+    public const int PreviewRows = 100;
+}
+
+/// <summary>An accepted row of an import, as the preview shows it. <see cref="PunchTimeLocal"/> is Asia/Dhaka time.</summary>
+public sealed record PunchImportPreviewRow(
+    int RowNumber, string EmployeeCode, string EmployeeName, DateTime PunchTimeLocal, PunchType PunchType, string? DeviceId, bool IsDuplicate);
 
 /// <param name="RowNumber">The line in a CSV file (the header is line 1), or the 1-based position in a JSON array.</param>
 /// <param name="Column">The field at fault, or null for the row as a whole.</param>

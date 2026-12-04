@@ -85,6 +85,8 @@ public sealed class PunchesController : ApiControllerBase
     /// Imports punches from a biometric device export, a .csv or .json file in the multipart field
     /// <c>file</c> (FR-3.3). Idempotent: punches already stored (same employee and device record) are
     /// skipped, so importing the same file twice adds nothing. Valid rows are stored; invalid rows are listed.
+    /// With <c>dryRun=true</c> nothing is stored: the answer is the preview of screen 34 (what would be imported, the
+    /// duplicates, the row errors and the first rows), and the same file is sent again without it to commit.
     /// </summary>
     /// <response code="200">The file was read. Check <c>errors</c>: some or all rows may have failed.</response>
     /// <response code="400">The file itself was rejected: wrong type, too large, not UTF-8 text, malformed, or missing columns.</response>
@@ -97,11 +99,12 @@ public sealed class PunchesController : ApiControllerBase
     [ProducesResponseType<HttpValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     public async Task<IActionResult> Import(
         IFormFile file,
+        [FromQuery] bool? dryRun,
         [FromServices] ICommandHandler<ImportPunchesCommand, Result<PunchImportResult>> handler,
         CancellationToken cancellationToken)
     {
         await using var content = file.OpenReadStream();
         var upload = new UploadedFile(file.FileName, file.ContentType, file.Length, content);
-        return ToActionResult(await handler.HandleAsync(new ImportPunchesCommand(upload, HttpContext.GetClientIp()), cancellationToken));
+        return ToActionResult(await handler.HandleAsync(new ImportPunchesCommand(upload, HttpContext.GetClientIp(), dryRun ?? false), cancellationToken));
     }
 }

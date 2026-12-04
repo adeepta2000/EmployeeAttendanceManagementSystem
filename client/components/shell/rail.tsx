@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl"
 
 import { BrandMark } from "@/components/brand-mark"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { SINGLE_SCREEN_GROUPS, groupHref, type NavGroup } from "@/lib/nav"
+import { groupHref, isSingleScreen, type NavGroup } from "@/lib/nav"
 import { cn } from "@/lib/utils"
 
 import { groupIcons } from "./nav-icons"
@@ -37,7 +37,7 @@ export function Rail({ groups, activeId }: { groups: NavGroup[]; activeId: strin
 
 /** A single-screen group is named after its screen ("Dashboard"); the others after the group ("Setup"). */
 export function railLabel(group: NavGroup, t: (key: string) => string): string {
-  return SINGLE_SCREEN_GROUPS.has(group.id) && group.items[0] ? t(`items.${group.items[0].id}`) : t(`groups.${group.id}`)
+  return isSingleScreen(group) && group.items[0] ? t(`items.${group.items[0].id}`) : t(`groups.${group.id}`)
 }
 
 function RailEntry({ group, active, label }: { group: NavGroup; active: boolean; label: string }) {

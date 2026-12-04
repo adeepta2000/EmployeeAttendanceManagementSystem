@@ -103,22 +103,83 @@ internal sealed class ImportPunchesCommandHandler(
         }
 
         accepted = await RefuseLockedAsync(accepted, errors, cancellationToken);
+        var failed = errors.Select(e => e.RowNumber).Distinct().Count();
+
+        if (command.DryRun)
+        {
+            return await PreviewAsync(export.TotalRows, accepted, failed, errors, cancellationToken);
+        }
 
         var (imported, duplicates) = await StoreAsync(accepted, command.IpAddress, cancellationToken);
 
-        var failed = errors.Select(e => e.RowNumber).Distinct().Count();
         logger.LogInformation(
             "Punch import: {TotalRows} rows, {Imported} imported, {Duplicates} duplicates skipped, {Failed} failed",
             export.TotalRows, imported.Count, duplicates, failed);
 
         await RequestRecalculationAsync(imported, cancellationToken);
 
+        var importedDates = imported.Select(p => DateOnly.FromDateTime(p.PunchTimeLocal)).ToList();
         return new PunchImportResult(
             export.TotalRows,
             imported.Count,
             duplicates,
             failed,
-            [.. errors.OrderBy(e => e.RowNumber)]);
+            [.. errors.OrderBy(e => e.RowNumber)],
+            DryRun: false,
+            FromDate: importedDates.Count == 0 ? null : importedDates.Min(),
+            ToDate: importedDates.Count == 0 ? null : importedDates.Max(),
+            Employees: imported.Select(p => p.EmployeeId).Distinct().Count(),
+            Preview: []);
+    }
+
+    /// <summary>
+    /// The preview (screen 34): every check of a real import, and which accepted rows are already stored, but no save
+    /// and no recalculation.
+    /// </summary>
+    private async Task<PunchImportResult> PreviewAsync(
+        int totalRows,
+        IReadOnlyList<(ParsedRow Row, PunchImportEmployee Employee)> accepted,
+        int failed,
+        List<PunchImportError> errors,
+        CancellationToken cancellationToken)
+    {
+        IReadOnlySet<(long EmployeeId, string ExternalRef)> stored = accepted.Count == 0
+            ? new HashSet<(long EmployeeId, string ExternalRef)>()
+            : await punches.FindExistingExternalRefsAsync([.. accepted.Select(a => (a.Employee.Id, a.Row.ExternalRef)).Distinct()], cancellationToken);
+
+        // The first occurrence of a punch not stored yet is new; a repeat in the file, or one stored before, is a duplicate.
+        var seen = new HashSet<(long, string)>();
+        var fresh = new List<(ParsedRow Row, PunchImportEmployee Employee)>();
+        var preview = new List<PunchImportPreviewRow>();
+        foreach (var (row, employee) in accepted.OrderBy(a => a.Row.RowNumber))
+        {
+            var key = (employee.Id, row.ExternalRef);
+            var isNew = !stored.Contains(key) && seen.Add(key);
+            if (isNew)
+            {
+                fresh.Add((row, employee));
+            }
+
+            if (preview.Count < PunchImportResult.PreviewRows)
+            {
+                preview.Add(new PunchImportPreviewRow(
+                    row.RowNumber, employee.EmployeeCode, employee.FullName, BusinessTime.ToLocal(row.PunchTimeUtc),
+                    row.PunchType, row.DeviceId, !isNew));
+            }
+        }
+
+        var dates = fresh.Select(a => DateOnly.FromDateTime(BusinessTime.ToLocal(a.Row.PunchTimeUtc))).ToList();
+        return new PunchImportResult(
+            totalRows,
+            fresh.Count,
+            accepted.Count - fresh.Count,
+            failed,
+            [.. errors.OrderBy(e => e.RowNumber)],
+            DryRun: true,
+            FromDate: dates.Count == 0 ? null : dates.Min(),
+            ToDate: dates.Count == 0 ? null : dates.Max(),
+            Employees: fresh.Select(a => a.Employee.Id).Distinct().Count(),
+            Preview: preview);
     }
 
     /// <summary>

@@ -86,9 +86,17 @@ public enum DailyRowKind
 /// <summary>An employee row of a report, with the internal ID for joins; <see cref="Dto"/> is what leaves the server.</summary>
 public sealed record ReportEmployee(long Id, DateOnly JoiningDate, DateOnly? SeparationDate, ReportEmployeeDto Dto);
 
+/// <param name="Leave">The approved leave's portion of the date; null without leave.</param>
 /// <param name="LeaveIsPaid">The leave type's IsPaid for an OnLeave day (or a day with half-day leave); null without leave.</param>
 public sealed record MusterDay(
-    long EmployeeId, DateOnly Date, AttendanceStatus Status, int LateInMinutes, int WorkedMinutes, int OtMinutes, bool? LeaveIsPaid);
+    long EmployeeId,
+    DateOnly Date,
+    AttendanceStatus Status,
+    int LateInMinutes,
+    int WorkedMinutes,
+    int OtMinutes,
+    LeaveDayPortion? Leave,
+    bool? LeaveIsPaid);
 
 public sealed record OvertimeLine(
     long EmployeeId,

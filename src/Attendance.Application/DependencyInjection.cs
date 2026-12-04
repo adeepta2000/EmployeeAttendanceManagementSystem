@@ -17,6 +17,7 @@ using Attendance.Application.Processing.Abstractions;
 using Attendance.Application.Reporting;
 using Attendance.Application.Reporting.Exports;
 using Attendance.Application.Scheduling.Holidays;
+using Attendance.Application.Settings;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -53,6 +54,8 @@ public static class DependencyInjection
         services.AddScoped<ReportService>();
         services.AddScoped<ReportExporter>();
         services.AddScoped<DashboardBuilder>();
+        services.AddScoped<DashboardScopes>();
+        services.AddScoped<ISystemSettingsReader, SystemSettingsReader>();
 
         // FR-11: the outbox reader and one composer per FR-11.2 trigger.
         services.AddScoped<NotificationDispatcher>();

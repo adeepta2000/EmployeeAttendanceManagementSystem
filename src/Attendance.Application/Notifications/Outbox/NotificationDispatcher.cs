@@ -2,7 +2,9 @@ using System.Text;
 using Attendance.Application.Common.Exceptions;
 using Attendance.Application.Common.Interfaces;
 using Attendance.Application.Identity;
+using Attendance.Application.Settings;
 using Attendance.Domain.Notifications;
+using Attendance.Domain.Settings;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -29,6 +31,7 @@ public sealed class NotificationDispatcher(
     INotificationOutboxStore store,
     IEnumerable<INotificationComposer> composers,
     INotificationSender sender,
+    ISystemSettingsReader settings,
     IUnitOfWork unitOfWork,
     IOptions<AuthOptions> authOptions,
     TimeProvider timeProvider,
@@ -106,7 +109,14 @@ public sealed class NotificationDispatcher(
             var now = Now();
             foreach (var draft in drafts)
             {
-                store.Add(Notification.Create(draft.UserId, draft.Type, draft.Title, draft.Body, draft.LinkUrl, now, draft.SendEmail));
+                // The toggles of System Settings (screen 36) are read when the message is handled, not when it was written.
+                if (!await IsWantedAsync(draft.Type, cancellationToken))
+                {
+                    continue;
+                }
+
+                var email = draft.SendEmail && await IsEmailWantedAsync(draft.Type, cancellationToken);
+                store.Add(Notification.Create(draft.UserId, draft.Type, draft.Title, draft.Body, draft.LinkUrl, now, email));
             }
 
             foreach (var message in messages)
@@ -131,6 +141,19 @@ public sealed class NotificationDispatcher(
             return (0, messages.Count, true);
         }
     }
+
+    private async Task<bool> IsWantedAsync(NotificationType type, CancellationToken cancellationToken) =>
+        type is not (NotificationType.ProcessingCompleted or NotificationType.ProcessingFailed)
+        || await settings.GetBoolAsync(SystemSettings.Keys.ProcessingNotices, cancellationToken);
+
+    private async Task<bool> IsEmailWantedAsync(NotificationType type, CancellationToken cancellationToken) => type switch
+    {
+        NotificationType.LeaveSubmitted or NotificationType.LeaveApproved or NotificationType.LeaveRejected =>
+            await settings.GetBoolAsync(SystemSettings.Keys.EmailLeave, cancellationToken),
+        NotificationType.RegularizationRaised => await settings.GetBoolAsync(SystemSettings.Keys.EmailRegularization, cancellationToken),
+        NotificationType.OvertimePendingApproval => await settings.GetBoolAsync(SystemSettings.Keys.EmailOvertime, cancellationToken),
+        _ => true,
+    };
 
     private async Task RecordFailureAsync(IReadOnlyCollection<long> ids, Exception exception, CancellationToken cancellationToken)
     {
@@ -229,7 +252,7 @@ public sealed class NotificationDispatcher(
         }
 
         body.AppendLine().AppendLine("You can see all your notifications in Nordwin Attendance.");
-        return new NotificationEmail(email.UserPublicId, email.Email, notification.Title, body.ToString());
+        return new NotificationEmail(email.UserPublicId, notification.Type.ToString(), email.Email, notification.Title, body.ToString());
     }
 
     private DateTime Now() => timeProvider.GetUtcNow().UtcDateTime;

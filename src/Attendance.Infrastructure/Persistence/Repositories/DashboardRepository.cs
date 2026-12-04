@@ -112,4 +112,24 @@ internal sealed class DashboardRepository(AttendanceDbContext db) : IDashboardRe
             .Select(d => new DashboardDepartment(d.Id, d.PublicId, d.Code, d.Name))
             .ToListAsync(cancellationToken);
     }
+
+    public async Task<IReadOnlyList<long>> FindDirectReportIdsAsync(long managerEmployeeId, CancellationToken cancellationToken) =>
+        await db.Employees.AsNoTracking()
+            .Where(e => e.ReportingManagerId == managerEmployeeId)
+            .Select(e => e.Id)
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<DashboardEmployeeName>> FindEmployeeNamesAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken)
+    {
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+
+        var wanted = ids.ToArray();
+        return await db.Employees.AsNoTracking()
+            .Where(e => EF.Parameter(wanted).Contains(e.Id))
+            .Select(e => new DashboardEmployeeName(e.Id, e.PublicId, e.EmployeeCode, e.FirstName + " " + e.LastName, e.Department.Name))
+            .ToListAsync(cancellationToken);
+    }
 }

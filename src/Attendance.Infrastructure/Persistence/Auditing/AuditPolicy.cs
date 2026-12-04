@@ -62,6 +62,7 @@ internal static class AuditPolicy
             return string.Create(CultureInfo.InvariantCulture, $"{period.Year:D4}-{period.Month:D2}");
         },
         [typeof(Permission)] = e => ((Permission)e).Code,
+        [typeof(Domain.Settings.AppSetting)] = e => ((Domain.Settings.AppSetting)e).Key,
     };
 
     public static bool IsAudited(Type entityType) => !Excluded.Contains(entityType);

@@ -2,6 +2,7 @@ using Attendance.Domain.Auditing;
 using Attendance.Domain.Notifications;
 using Attendance.Domain.Periods;
 using Attendance.Domain.Reporting;
+using Attendance.Domain.Settings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -129,5 +130,20 @@ internal sealed class ReportExportConfiguration : IEntityTypeConfiguration<Repor
         builder.HasOne(e => e.RequestedByUser).WithMany().HasForeignKey(e => e.RequestedByUserId);
 
         builder.HasIndex(e => new { e.RequestedByUserId, e.RequestedAtUtc });
+    }
+}
+
+internal sealed class AppSettingConfiguration : IEntityTypeConfiguration<AppSetting>
+{
+    public void Configure(EntityTypeBuilder<AppSetting> builder)
+    {
+        builder.ToTable("AppSettings");
+
+        builder.Property(s => s.Key).HasMaxLength(AppSetting.KeyMaxLength);
+        builder.Property(s => s.Value).HasMaxLength(AppSetting.ValueMaxLength);
+        builder.Property(s => s.Description).HasMaxLength(AppSetting.DescriptionMaxLength);
+
+        // One row per key: two admins saving the same new key at once, the second save is a 409.
+        builder.HasIndex(s => s.Key).IsUnique();
     }
 }

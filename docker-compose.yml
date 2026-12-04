@@ -1,0 +1,120 @@
+# Nordwin Attendance: SQL Server + API + Next.js client with one command (spec §2.8).
+#
+#   cp .env.example .env      # then set the three secrets in .env
+#   docker compose up --build
+#
+# Open http://localhost:3000 and sign in as admin@nordwin.example (or any demo account) with DEMO_PASSWORD.
+# Start-up order: sqlserver healthy → migrate (migrations + seed, then exits 0) → api healthy → client.
+# `docker compose down -v` removes the database and uploads too.
+
+name: nordwin-attendance
+
+x-api-image: &api-image
+  image: nordwin-attendance-api:local
+  build:
+    context: .
+    dockerfile: src/Attendance.Api/Dockerfile
+
+# Settings shared by the API and its migration step. Secrets come from .env (or the shell) and are required.
+x-api-environment: &api-environment
+  ASPNETCORE_ENVIRONMENT: Production
+  ConnectionStrings__Attendance: "Server=sqlserver,1433;Database=NordwinAttendance;User ID=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env (see .env.example)};Encrypt=True;TrustServerCertificate=True"
+  Jwt__SigningKey: ${JWT_SIGNING_KEY:?Set JWT_SIGNING_KEY in .env (32+ random characters)}
+  # Password-reset and invitation links point at the client as the browser sees it.
+  Auth__ClientBaseUrl: http://localhost:${CLIENT_PORT:-3000}
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-CU27-ubuntu-22.04
+    # SQL Server images are amd64 only; Docker Desktop on Apple silicon runs them under emulation.
+    platform: linux/amd64
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env (see .env.example)}
+    volumes:
+      - sqldata:/var/opt/mssql
+    networks:
+      - nordwin
+    # Healthy only once the engine accepts logins and answers a query, so nothing starts against a
+    # server that is still recovering its databases.
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -b -Q \"SELECT 1\" -o /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+    restart: unless-stopped
+
+  # One-shot: applies pending EF Core migrations, seeds roles, permissions, the first OT rules and (into an
+  # empty database only) the demo company, then exits. Re-running it changes nothing.
+  migrate:
+    <<: *api-image
+    command: ["--migrate-only"]
+    environment:
+      <<: *api-environment
+      Database__MigrateOnStartup: "true"
+      DemoData__Enabled: ${DEMO_DATA_ENABLED:-true}
+      DemoData__Password: ${DEMO_PASSWORD:?Set DEMO_PASSWORD in .env (12+ characters; every demo account signs in with it)}
+      Jobs__Enabled: "false"
+    networks:
+      - nordwin
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    <<: *api-image
+    environment:
+      <<: *api-environment
+      # The migrate step owns the schema; the API only checks reference data at start.
+      Database__MigrateOnStartup: "false"
+      DemoData__Enabled: "false"
+      # The BFF passes on the browser's IP in X-Forwarded-For (login rate limit, session metadata).
+      ForwardedHeaders__KnownProxies__0: 172.30.42.10
+      # Host names the API answers to: the client calls it as "api"; localhost is the debugging port and the
+      # container's own health probe. Any other Host header gets a 400. A deployment lists its own names here.
+      AllowedHosts: "api;localhost;127.0.0.1"
+    volumes:
+      - appdata:/app/App_Data
+    networks:
+      - nordwin
+    # Bound to this machine only, for debugging (GET http://localhost:5216/health/ready). The browser
+    # never calls the API directly; it talks to the client.
+    ports:
+      - "127.0.0.1:${API_PORT:-5216}:8080"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  client:
+    image: nordwin-attendance-client:local
+    build:
+      context: client
+    environment:
+      API_BASE_URL: http://api:8080
+      TRUSTED_PROXY_HOPS: "0"
+    networks:
+      nordwin:
+        # Fixed so the API can trust exactly this address as its proxy (ForwardedHeaders__KnownProxies__0).
+        ipv4_address: 172.30.42.10
+    ports:
+      - "${CLIENT_PORT:-3000}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+networks:
+  nordwin:
+    ipam:
+      config:
+        - subnet: 172.30.42.0/24
+
+volumes:
+  sqldata:
+  appdata:

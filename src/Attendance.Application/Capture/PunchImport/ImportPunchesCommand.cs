@@ -26,9 +26,11 @@ namespace Attendance.Application.Capture.PunchImport;
 /// A JSON file is an array of objects, or an object whose <c>punches</c> property is one.
 /// </remarks>
 /// <param name="IpAddress">The uploader's address, set by the API and stored on every imported punch.</param>
-public sealed record ImportPunchesCommand(UploadedFile File, string IpAddress) : ICommand<Result<PunchImportResult>>
+/// <param name="DryRun">Check the file and report what would be imported, storing nothing (screen 34's preview). Committing
+/// sends the same file again without it; rows are idempotent, so a punch another import stored meanwhile is a duplicate.</param>
+public sealed record ImportPunchesCommand(UploadedFile File, string IpAddress, bool DryRun = false) : ICommand<Result<PunchImportResult>>
 {
-    public override string ToString() => $"{nameof(ImportPunchesCommand)} {{ File = {File} }}";
+    public override string ToString() => $"{nameof(ImportPunchesCommand)} {{ File = {File}, DryRun = {DryRun} }}";
 }
 
 public static class PunchImportLimits

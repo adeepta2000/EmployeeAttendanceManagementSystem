@@ -14,6 +14,7 @@ import { activeGroup, type NavGroup } from "@/lib/nav"
 
 import { CommandPalette } from "./command-palette"
 import { MobileMenu } from "./mobile-menu"
+import { NotificationBell } from "./notification-bell"
 import { Rail } from "./rail"
 import { SectionNav } from "./section-nav"
 import { UserMenu, UserMenuFallback, type ShellUser } from "./user-menu"
@@ -99,6 +100,7 @@ export function AppShell({ groups, canSearchEmployees, userPromise, children }: 
                 <Kbd>K</Kbd>
               </KbdGroup>
             </button>
+            <NotificationBell />
             <Suspense fallback={<UserMenuFallback />}>
               <UserMenu userPromise={userPromise} />
             </Suspense>

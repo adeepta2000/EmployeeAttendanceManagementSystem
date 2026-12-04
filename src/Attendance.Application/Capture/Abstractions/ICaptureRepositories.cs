@@ -45,7 +45,7 @@ public interface IPunchLogRepository
 }
 
 /// <summary>An employee named in a device export, with what the import checks about them.</summary>
-public sealed record PunchImportEmployee(long Id, string EmployeeCode, DateOnly JoiningDate, DateOnly? SeparationDate);
+public sealed record PunchImportEmployee(long Id, string EmployeeCode, string FullName, DateOnly JoiningDate, DateOnly? SeparationDate);
 
 /// <summary>
 /// Regularization requests (FR-3.5). Every lookup by PublicId takes the caller's scope (FR-8.3) and applies

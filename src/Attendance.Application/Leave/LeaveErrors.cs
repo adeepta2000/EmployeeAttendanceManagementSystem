@@ -21,6 +21,13 @@ public static class LeaveBalanceErrors
         "leave_balance.leave_type_not_found", "The leave type was not found.", ErrorType.Validation);
 
     public static Error Invalid(string message) => new("leave_balance.invalid", message, ErrorType.Validation);
+
+    /// <summary>
+    /// Separation of duties (spec §2.6 "Insecure design", in the spirit of BR-09): nobody sets their own granted days,
+    /// even with <c>leave.configure</c> and company scope.
+    /// </summary>
+    public static readonly Error SelfChange = new(
+        "leave_balance.self_change", "You can't change your own leave balance. Ask someone else in HR.", ErrorType.Forbidden);
 }
 
 public static class LeaveErrors

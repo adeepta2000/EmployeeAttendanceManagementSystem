@@ -7,6 +7,7 @@ using Attendance.Domain.Common;
 using Attendance.Domain.Leave;
 using Attendance.Domain.Processing;
 using Attendance.Domain.Scheduling;
+using Attendance.Shared.Results;
 using FluentValidation;
 
 namespace Attendance.Application.Dashboards;
@@ -80,7 +81,56 @@ public sealed record UnprocessedDateDto(DateOnly Date, int Missing);
 public sealed record GetCompanyDashboardQuery : IQuery<DashboardDto>;
 
 /// <summary>A manager's dashboard over their reporting tree (FR-8.3). Needs <c>report.view</c>.</summary>
-public sealed record GetTeamDashboardQuery : IQuery<DashboardDto>;
+/// <param name="DirectOnly">Only the people who report to the caller directly (screen 12), not their reports' reports.</param>
+public sealed record GetTeamDashboardQuery(bool DirectOnly = false) : IQuery<DashboardDto>;
+
+/// <summary>Which of today's live figures to list (the dashboards' click-through).</summary>
+public enum LiveTodayFilter
+{
+    Present = 1,
+
+    /// <summary>Present, and came late.</summary>
+    Late = 2,
+
+    Absent = 3,
+    OnLeave = 4,
+    NotYetIn = 5,
+}
+
+/// <summary>One person behind a figure of <see cref="DashboardTodayDto"/>.</summary>
+/// <param name="FirstPunchLocal">The first punch in today's window, Asia/Dhaka time; null without one.</param>
+/// <param name="ShiftStart">Today's shift start; null without a shift.</param>
+public sealed record LiveTodayEmployeeDto(
+    Guid EmployeeId,
+    string EmployeeCode,
+    string FullName,
+    string? DepartmentName,
+    LiveDayState State,
+    bool IsLate,
+    DateTime? FirstPunchLocal,
+    TimeOnly? ShiftStart);
+
+/// <summary>
+/// The people behind one of today's figures, live from the punches (the dashboards' click-through: today is not in the
+/// register until tonight's processing). <see cref="DashboardKind.Company"/> needs <c>scope.company</c>.
+/// </summary>
+/// <param name="DirectOnly">Team only: the caller's direct reports.</param>
+public sealed record ListLiveTodayQuery(DashboardKind Kind, LiveTodayFilter Filter, bool DirectOnly = false) : IQuery<Result<IReadOnlyList<LiveTodayEmployeeDto>>>;
+
+public static class DashboardErrors
+{
+    public static readonly Error CompanyScopeRequired = new(
+        "dashboard.company_scope_required", "Only HR can see the whole company's day.", ErrorType.Forbidden);
+}
+
+internal sealed class ListLiveTodayQueryValidator : AbstractValidator<ListLiveTodayQuery>
+{
+    public ListLiveTodayQueryValidator()
+    {
+        RuleFor(q => q.Kind).IsInEnum();
+        RuleFor(q => q.Filter).IsInEnum();
+    }
+}
 
 internal sealed class GetCompanyDashboardQueryValidator : AbstractValidator<GetCompanyDashboardQuery>;
 
@@ -102,6 +152,8 @@ public sealed record DashboardPendingCounts(int Leave, int Regularizations, int 
 
 public sealed record DashboardDepartment(long Id, Guid PublicId, string Code, string Name);
 
+public sealed record DashboardEmployeeName(long Id, Guid PublicId, string EmployeeCode, string FullName, string? DepartmentName);
+
 /// <summary>The dashboards' reads: a fixed number of grouped, index-backed queries whatever the headcount.</summary>
 public interface IDashboardRepository
 {
@@ -120,6 +172,12 @@ public interface IDashboardRepository
     Task<DashboardPendingCounts> CountPendingAsync(EmployeeScope scope, DateOnly overtimeFrom, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<DashboardDepartment>> FindDepartmentsAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken);
+
+    /// <summary>Code, name and current department of each employee, for listing them.</summary>
+    Task<IReadOnlyList<DashboardEmployeeName>> FindEmployeeNamesAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken);
+
+    /// <summary>Employees whose reporting manager is <paramref name="managerEmployeeId"/>, active or not.</summary>
+    Task<IReadOnlyList<long>> FindDirectReportIdsAsync(long managerEmployeeId, CancellationToken cancellationToken);
 }
 
 internal sealed class GetCompanyDashboardQueryHandler(EmployeeScopeResolver scopes, DashboardBuilder builder)
@@ -130,13 +188,51 @@ internal sealed class GetCompanyDashboardQueryHandler(EmployeeScopeResolver scop
         await builder.BuildAsync(DashboardKind.Company, await scopes.GetEmployeeScopeAsync(cancellationToken), cancellationToken);
 }
 
-internal sealed class GetTeamDashboardQueryHandler(IUserContextService userContext, DashboardBuilder builder)
+internal sealed class GetTeamDashboardQueryHandler(DashboardScopes scopes, DashboardBuilder builder)
     : IQueryHandler<GetTeamDashboardQuery, DashboardDto>
 {
-    public async Task<DashboardDto> HandleAsync(GetTeamDashboardQuery query, CancellationToken cancellationToken)
+    public async Task<DashboardDto> HandleAsync(GetTeamDashboardQuery query, CancellationToken cancellationToken) =>
+        await builder.BuildAsync(DashboardKind.Team, await scopes.TeamAsync(query.DirectOnly, cancellationToken), cancellationToken);
+}
+
+internal sealed class ListLiveTodayQueryHandler(DashboardScopes scopes, EmployeeScopeResolver resolver, IUserContextService userContext, DashboardBuilder builder)
+    : IQueryHandler<ListLiveTodayQuery, Result<IReadOnlyList<LiveTodayEmployeeDto>>>
+{
+    public async Task<Result<IReadOnlyList<LiveTodayEmployeeDto>>> HandleAsync(ListLiveTodayQuery query, CancellationToken cancellationToken)
     {
-        var tree = await userContext.GetReportingTreeAsync(cancellationToken);
-        return await builder.BuildAsync(DashboardKind.Team, EmployeeScope.Restricted(tree), cancellationToken);
+        EmployeeScope scope;
+        if (query.Kind == DashboardKind.Company)
+        {
+            // The controller lets report.view through; the company list also needs company scope, like its dashboard.
+            var current = await userContext.GetCurrentAsync(cancellationToken);
+            if (!current.HasPermission(Domain.Identity.Permissions.Scope.Company))
+            {
+                return DashboardErrors.CompanyScopeRequired;
+            }
+
+            scope = await resolver.GetEmployeeScopeAsync(cancellationToken);
+        }
+        else
+        {
+            scope = await scopes.TeamAsync(query.DirectOnly, cancellationToken);
+        }
+
+        return Result<IReadOnlyList<LiveTodayEmployeeDto>>.Success(await builder.ListTodayAsync(scope, query.Filter, cancellationToken));
+    }
+}
+
+/// <summary>The team a manager's dashboard covers: the whole reporting tree, or the direct reports only (screen 12).</summary>
+internal sealed class DashboardScopes(IUserContextService userContext, IDashboardRepository dashboards)
+{
+    public async Task<EmployeeScope> TeamAsync(bool directOnly, CancellationToken cancellationToken)
+    {
+        if (!directOnly)
+        {
+            return EmployeeScope.Restricted(await userContext.GetReportingTreeAsync(cancellationToken));
+        }
+
+        var current = await userContext.GetCurrentAsync(cancellationToken);
+        return EmployeeScope.Restricted(current.EmployeeId is { } me ? await dashboards.FindDirectReportIdsAsync(me, cancellationToken) : []);
     }
 }
 
@@ -206,6 +302,44 @@ internal sealed class DashboardBuilder(
         return new DashboardDto(kind, today, nowUtc, todays.Count, live, trend, Departments(counts, departments), attention);
     }
 
+    /// <summary>The people behind one of today's figures, by employee code.</summary>
+    public async Task<IReadOnlyList<LiveTodayEmployeeDto>> ListTodayAsync(EmployeeScope scope, LiveTodayFilter filter, CancellationToken cancellationToken)
+    {
+        if (!scope.IsCompanyWide && scope.EmployeeIds.Count == 0)
+        {
+            return [];
+        }
+
+        var nowLocal = BusinessTime.ToLocal(timeProvider.GetUtcNow().UtcDateTime);
+        var today = DateOnly.FromDateTime(nowLocal);
+        var employees = (await dashboards.ListEmployeesAsync(scope, today, today, cancellationToken))
+            .Where(e => e.IsActive && e.IsEmployedOn(today))
+            .ToList();
+
+        var matches = (await ClassifyTodayAsync(scope, employees, today, nowLocal, cancellationToken))
+            .Where(c => filter switch
+            {
+                LiveTodayFilter.Present => c.Status.State == LiveDayState.Present,
+                LiveTodayFilter.Late => c.Status is { State: LiveDayState.Present, IsLate: true },
+                LiveTodayFilter.Absent => c.Status.State == LiveDayState.Absent,
+                LiveTodayFilter.OnLeave => c.Status.State == LiveDayState.OnLeave,
+                LiveTodayFilter.NotYetIn => c.Status.State == LiveDayState.NotYetIn,
+                _ => false,
+            })
+            .ToList();
+
+        var names = (await dashboards.FindEmployeeNamesAsync([.. matches.Select(m => m.EmployeeId)], cancellationToken)).ToDictionary(n => n.Id);
+        return [.. matches
+            .Where(m => names.ContainsKey(m.EmployeeId))
+            .Select(m =>
+            {
+                var name = names[m.EmployeeId];
+                return new LiveTodayEmployeeDto(
+                    name.PublicId, name.EmployeeCode, name.FullName, name.DepartmentName, m.Status.State, m.Status.IsLate, m.FirstPunchLocal, m.ShiftStart);
+            })
+            .OrderBy(e => e.EmployeeCode, StringComparer.Ordinal)];
+    }
+
     private async Task<DashboardTodayDto> BuildTodayAsync(
         EmployeeScope scope, IReadOnlyList<DashboardEmployee> employees, DateOnly today, DateTime nowLocal, CancellationToken cancellationToken)
     {
@@ -214,28 +348,10 @@ internal sealed class DashboardBuilder(
             return new DashboardTodayDto(0, 0, 0, 0, 0, 0, 0);
         }
 
-        // A day either side: the punch window of today is trimmed against yesterday's and tomorrow's shifts (BR-12).
-        var calendar = new CalendarService(await calendars.LoadAsync([.. employees.Select(e => e.Id)], today.AddDays(-1), today.AddDays(1), cancellationToken));
-
-        // No window starts earlier than the evening before (a punch window opens at most hours before its shift).
-        var punches = (await dashboards.ListPunchesAsync(scope, today.AddDays(-1).ToDateTime(new TimeOnly(12, 0)), nowLocal, cancellationToken))
-            .ToLookup(p => p.EmployeeId);
-        var leave = (await dashboards.ListApprovedLeaveAsync(scope, today, cancellationToken))
-            .GroupBy(l => l.EmployeeId)
-            .ToDictionary(g => g.Key, g => g.Any(l => l.Portion == LeaveDayPortion.Full) ? LeaveDayPortion.Full : g.First().Portion);
-
         int expected = 0, present = 0, late = 0, onLeave = 0, absent = 0, notYetIn = 0, off = 0;
-        foreach (var employee in employees)
+        foreach (var (_, dayType, status, _, _) in await ClassifyTodayAsync(scope, employees, today, nowLocal, cancellationToken))
         {
-            var day = calendar.GetDay(employee.Id, today);
-            var shift = Terms(day.Shift);
-            var window = PunchWindow.For(
-                today, shift, Terms(calendar.GetEffectiveShift(employee.Id, today.AddDays(-1))), Terms(calendar.GetEffectiveShift(employee.Id, today.AddDays(1))));
-            var portion = leave.TryGetValue(employee.Id, out var p) ? p : (LeaveDayPortion?)null;
-            var status = LiveDayStatus.Classify(
-                day.DayType, shift, window, punches[employee.Id].Select(x => (x.TimeLocal, x.Type)), portion, today, nowLocal);
-
-            if (day.DayType == DayType.Working && status.State != LiveDayState.OnLeave)
+            if (dayType == DayType.Working && status.State != LiveDayState.OnLeave)
             {
                 expected++;
             }
@@ -263,6 +379,43 @@ internal sealed class DashboardBuilder(
 
         return new DashboardTodayDto(expected, present, late, onLeave, absent, notYetIn, off);
     }
+
+    private async Task<List<LiveClassification>> ClassifyTodayAsync(
+        EmployeeScope scope, IReadOnlyList<DashboardEmployee> employees, DateOnly today, DateTime nowLocal, CancellationToken cancellationToken)
+    {
+        if (employees.Count == 0)
+        {
+            return [];
+        }
+
+        // A day either side: the punch window of today is trimmed against yesterday's and tomorrow's shifts (BR-12).
+        var calendar = new CalendarService(await calendars.LoadAsync([.. employees.Select(e => e.Id)], today.AddDays(-1), today.AddDays(1), cancellationToken));
+
+        // No window starts earlier than the evening before (a punch window opens at most hours before its shift).
+        var punches = (await dashboards.ListPunchesAsync(scope, today.AddDays(-1).ToDateTime(new TimeOnly(12, 0)), nowLocal, cancellationToken))
+            .ToLookup(p => p.EmployeeId);
+        var leave = (await dashboards.ListApprovedLeaveAsync(scope, today, cancellationToken))
+            .GroupBy(l => l.EmployeeId)
+            .ToDictionary(g => g.Key, g => g.Any(l => l.Portion == LeaveDayPortion.Full) ? LeaveDayPortion.Full : g.First().Portion);
+
+        var result = new List<LiveClassification>(employees.Count);
+        foreach (var employee in employees)
+        {
+            var day = calendar.GetDay(employee.Id, today);
+            var shift = Terms(day.Shift);
+            var window = PunchWindow.For(
+                today, shift, Terms(calendar.GetEffectiveShift(employee.Id, today.AddDays(-1))), Terms(calendar.GetEffectiveShift(employee.Id, today.AddDays(1))));
+            var portion = leave.TryGetValue(employee.Id, out var p) ? p : (LeaveDayPortion?)null;
+            var own = punches[employee.Id].Select(x => (x.TimeLocal, x.Type)).ToList();
+            var status = LiveDayStatus.Classify(day.DayType, shift, window, own, portion, today, nowLocal);
+            var first = own.Where(x => window.Contains(x.TimeLocal) && x.TimeLocal <= nowLocal).Select(x => (DateTime?)x.TimeLocal).Min();
+            result.Add(new LiveClassification(employee.Id, day.DayType, status, first, day.Shift?.StartTime));
+        }
+
+        return result;
+    }
+
+    private sealed record LiveClassification(long EmployeeId, DayType DayType, LiveDay Status, DateTime? FirstPunchLocal, TimeOnly? ShiftStart);
 
     private static ShiftTerms? Terms(Shift? shift) => shift is null ? null : ShiftTerms.From(shift);
 

@@ -18,6 +18,7 @@ import {
   HistoryIcon,
   InboxIcon,
   LayoutDashboardIcon,
+  LineChartIcon,
   LockIcon,
   PalmtreeIcon,
   PlayIcon,
@@ -26,11 +27,14 @@ import {
   SlidersHorizontalIcon,
   TimerIcon,
   UsersIcon,
+  UsersRoundIcon,
   type LucideIcon,
 } from "lucide-react"
 
 /** Icons for lib/nav.ts items, by id. Kept apart from the model so the server can filter plain data. */
 export const navIcons: Record<string, LucideIcon> = {
+  hrDashboard: LineChartIcon,
+  teamDashboard: UsersRoundIcon,
   dashboard: LayoutDashboardIcon,
   punch: CircleDotIcon,
   myAttendance: CalendarCheckIcon,

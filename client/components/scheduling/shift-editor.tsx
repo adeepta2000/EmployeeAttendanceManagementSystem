@@ -18,6 +18,8 @@ import { useSession } from "@/components/shell/session-context"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
+import { useSystemSettings } from "@/lib/api/admin-queries"
+import type { SystemSettings } from "@/lib/api/admin-types"
 import { ApiError } from "@/lib/api/client"
 import { useErrorText } from "@/lib/api/errors"
 import { useShift, useShiftMutations } from "@/lib/api/scheduling-queries"
@@ -73,6 +75,33 @@ function toFormValues(shift: Shift): ShiftInput {
   }
 }
 
+/** System settings (screen 36) that a new shift starts from, by form field. */
+const SETTING_DEFAULTS: Partial<Record<keyof ShiftInput, string>> = {
+  graceInMinutes: "shift.defaultGraceInMinutes",
+  graceOutMinutes: "shift.defaultGraceOutMinutes",
+  punchWindowBeforeMinutes: "shift.defaultPunchWindowBeforeMinutes",
+  punchWindowAfterMinutes: "shift.defaultPunchWindowAfterMinutes",
+}
+
+function newShiftValues(settings: SystemSettings | undefined): ShiftInput {
+  const values = { ...NEW_SHIFT }
+  for (const [field, key] of Object.entries(SETTING_DEFAULTS) as [keyof ShiftInput, string][]) {
+    const setting = settings?.settings.find((s) => s.key === key)
+    if (setting) values[field] = setting.value
+  }
+  return values
+}
+
+/**
+ * A new shift (screen 29): the grace and punch-window fields start from the company's defaults in System
+ * Settings. If the settings can't be read the built-in defaults are used, so adding a shift never waits on them.
+ */
+export function NewShift() {
+  const settings = useSystemSettings()
+  if (settings.isPending) return <EditorSkeleton />
+  return <ShiftEditor defaults={newShiftValues(settings.data)} />
+}
+
 /** Screen 29, one shift: loads it, then edits it in place. */
 export function ShiftDetail({ id }: { id: string }) {
   const t = useTranslations("scheduling.shifts")
@@ -97,7 +126,7 @@ export function ShiftDetail({ id }: { id: string }) {
  * says in words what its numbers will do on a real day: grace and punch windows are the settings people
  * most often get wrong, so the screen explains them with the values being typed rather than a help page.
  */
-export function ShiftEditor({ shift }: { shift?: Shift }) {
+export function ShiftEditor({ shift, defaults = NEW_SHIFT }: { shift?: Shift; defaults?: ShiftInput }) {
   const t = useTranslations("scheduling.shifts")
   const tCommon = useTranslations("common")
   const errorText = useErrorText()
@@ -109,7 +138,7 @@ export function ShiftEditor({ shift }: { shift?: Shift }) {
 
   const form = useForm<ShiftInput, unknown, ShiftOutput>({
     resolver: zodResolver(shiftSchema),
-    defaultValues: shift ? toFormValues(shift) : NEW_SHIFT,
+    defaultValues: shift ? toFormValues(shift) : defaults,
   })
   const values = useWatch({ control: form.control })
   const shape = toShape(values)

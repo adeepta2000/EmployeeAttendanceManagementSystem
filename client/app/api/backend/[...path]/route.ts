@@ -98,11 +98,13 @@ async function parseMultipart(
     const extension = dot === -1 ? "" : file.name.slice(dot).toLowerCase()
     const types = spec.file.types[extension]
     if (!types || !types.includes(file.type.toLowerCase())) {
-      return validationProblem({ [spec.file.name]: ["Attach a PDF, PNG or JPEG file."] })
+      return validationProblem({ [spec.file.name]: [spec.file.typeMessage ?? "Attach a PDF, PNG or JPEG file."] })
     }
-    if (file.size > spec.file.maxBytes) return validationProblem({ [spec.file.name]: ["Attach a file of at most 5 MB."] })
+    if (file.size > spec.file.maxBytes) {
+      return validationProblem({ [spec.file.name]: [spec.file.sizeMessage ?? "Attach a file of at most 5 MB."] })
+    }
     // Only the extension of the browser's file name goes on; the API stores the file under a generated name.
-    out.set(spec.file.name, file, `attachment${extension}`)
+    out.set(spec.file.name, file, `${spec.file.storedName ?? "attachment"}${extension}`)
   }
 
   return out

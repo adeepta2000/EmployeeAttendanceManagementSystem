@@ -98,7 +98,12 @@ public sealed class OvertimeAuthorizationApiTests(AttendanceApiFactory api)
         var created = await (await team.Manager.PostAsync("/api/overtime-authorizations", Body(team.EmployeeRecord, Today.AddDays(2), 60)))
             .ReadAsync<OvertimeAuthorizationDto>(HttpStatusCode.Created);
         (await other.Manager.GetAsync($"/api/overtime-authorizations/{created.PublicId}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await other.Manager.PutAsync($"/api/overtime-authorizations/{created.PublicId}", new { authorizedMinutes = 240, reason = "Hijacked" }))
+            .StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await other.Manager.PostAsync($"/api/overtime-authorizations/{created.PublicId}/cancel")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        var unchanged = await (await team.Manager.GetAsync($"/api/overtime-authorizations/{created.PublicId}")).ReadAsync<OvertimeAuthorizationDto>();
+        (unchanged.AuthorizedMinutes, unchanged.Status).Should().Be((60, created.Status), "the other manager changed nothing");
     }
 
     [Fact]

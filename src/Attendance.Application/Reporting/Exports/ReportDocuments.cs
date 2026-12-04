@@ -87,7 +87,7 @@ internal static class ReportDocuments
             rows,
             Totals: null,
             ["P present · L present, late · HD half day · A absent · LV leave · WO weekly off · H holiday · PN pending · blank: not processed",
-             "Paid: present, paid leave, weekly offs and holidays count 1, half days ½."],
+             "Paid: present, paid leave, weekly offs and holidays count 1, half days ½; with half-day leave, the leave half counts only if the leave is paid."],
             nowUtc);
     }
 

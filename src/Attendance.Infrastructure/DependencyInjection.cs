@@ -5,6 +5,7 @@ using Attendance.Application.Common.Auditing;
 using Attendance.Application.Common.Files;
 using Attendance.Application.Common.Interfaces;
 using Attendance.Application.Identity.Abstractions;
+using Attendance.Application.Identity.Admin;
 using Attendance.Application.Leave.Abstractions;
 using Attendance.Application.Notifications;
 using Attendance.Application.Notifications.Outbox;
@@ -15,6 +16,7 @@ using Attendance.Application.Processing.Abstractions;
 using Attendance.Application.Reporting.Abstractions;
 using Attendance.Application.Reporting.Exports;
 using Attendance.Application.Scheduling.Abstractions;
+using Attendance.Application.Settings;
 using Attendance.Domain.Leave;
 using Attendance.Domain.Organization;
 using Attendance.Domain.Scheduling;
@@ -89,6 +91,8 @@ public static class DependencyInjection
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddScoped<IPasswordResetTokenRepository, PasswordResetTokenRepository>();
         services.AddScoped<IUserContextService, UserContextService>();
+        services.AddScoped<IIdentityAdminRepository, IdentityAdminRepository>();
+        services.AddScoped<IAppSettingRepository, AppSettingRepository>();
 
         services.AddOptions<EmailOptions>()
             .Bind(configuration.GetSection(EmailOptions.SectionName))

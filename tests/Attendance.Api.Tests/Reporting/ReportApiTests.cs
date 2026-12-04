@@ -2,6 +2,7 @@ using System.Net;
 using Attendance.Api.Tests.Infrastructure;
 using Attendance.Application.Leave;
 using Attendance.Application.Reporting;
+using Attendance.Domain.Capture;
 using Attendance.Domain.Processing;
 using Attendance.Domain.Scheduling;
 using Attendance.Infrastructure.Persistence.Seeding;
@@ -72,6 +73,41 @@ public sealed class ReportApiTests(AttendanceApiFactory api)
         var other = await (await manager.GetAsync($"/api/reports/muster-roll?year=2025&month=10&departmentId={team.OtherOrg.Department.PublicId}"))
             .ReadAsync<MusterRollReportDto>();
         other.Rows.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task On_the_muster_roll_half_day_leave_is_paid_only_when_the_leave_type_is_paid_BR_11()
+    {
+        // Monday 15 to Wednesday 17 June 2026, each a first-half leave day (back at mid-shift, 13:30).
+        var monday = new DateOnly(2026, 6, 15);
+        var team = await LeaveTeam.CreateAsync(api, 2026);
+        await api.AssignShiftAsync(new TimeOnly(9, 0), new TimeOnly(18, 0), team.EmployeeRecord);
+        var unpaid = await team.Hr.CreateLeaveTypeAsync(isPaid: false);
+        foreach (var date in new[] { monday, monday.AddDays(1) })
+        {
+            await api.AddPunchesAsync(
+                team.EmployeeRecord,
+                (date.ToDateTime(new TimeOnly(13, 30)), PunchType.In),
+                (date.ToDateTime(new TimeOnly(18, 0)), PunchType.Out));
+        }
+
+        foreach (var (leaveType, date) in new[] { (team.LeaveType, monday), (unpaid, monday.AddDays(1)), (unpaid, monday.AddDays(2)) })
+        {
+            var application = await team.Employee.ApplyAsync(leaveType, date, date, halfDayEnd: true);
+            (await team.Manager.PostAsync($"/api/leave-applications/{application.PublicId}/approve")).StatusCode.Should().Be(HttpStatusCode.OK);
+        }
+
+        await api.DrainBackgroundWorkAsync();
+        await api.ProcessAsync(monday, monday.AddDays(2), team.EmployeeRecord);
+
+        var report = await (await team.Hr.GetAsync($"/api/reports/muster-roll?year=2026&month=6&departmentId={team.Org.Department.PublicId}"))
+            .ReadAsync<MusterRollReportDto>();
+
+        var rafiq = report.Rows.Single(r => r.Employee.EmployeeId == team.EmployeeRecord.PublicId);
+        rafiq.Days.Skip(14).Take(3).Should().Equal("P", "P", "HD");
+        rafiq.Totals.Paid.Should().Be(
+            1.5m,
+            "paid half-day leave + afternoon = 1 (BR-11); unpaid half-day leave + afternoon = ½; unpaid half-day leave alone = 0");
     }
 
     [Fact]

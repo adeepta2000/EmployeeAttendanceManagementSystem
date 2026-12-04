@@ -4,6 +4,7 @@ using Attendance.Application.Common.Interfaces;
 using Attendance.Application.Common.Security;
 using Attendance.Application.Scheduling.Abstractions;
 using Attendance.Application.Scheduling.Rosters;
+using Attendance.Domain.Auditing;
 using Attendance.Domain.Scheduling;
 using Attendance.Infrastructure.Persistence.Interceptors;
 using Attendance.Shared.Paging;
@@ -11,8 +12,17 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Attendance.Infrastructure.Persistence.Repositories;
 
-internal sealed class RosterRepository(AttendanceDbContext db, ICurrentUser currentUser, TimeProvider clock) : IRosterRepository
+internal sealed class RosterRepository(AttendanceDbContext db, ICurrentUser currentUser, IRequestContext request, TimeProvider clock)
+    : IRosterRepository
 {
+    /// <summary>Audit action of a set-based assignment (bulk, or a block of the team roster).</summary>
+    public const string BulkAssignAction = "BulkAssign";
+
+    /// <summary>Audit action of a set-based removal (resetting a block of the team roster).</summary>
+    public const string BulkClearAction = "BulkClear";
+
+    private static readonly JsonSerializerOptions AuditJson = new(JsonSerializerDefaults.Web);
+
     public Task<EmployeeShiftRoster?> FindAsync(Guid publicId, EmployeeScope scope, CancellationToken cancellationToken) =>
         db.EmployeeShiftRosters
             .Include(r => r.Employee)
@@ -99,7 +109,9 @@ internal sealed class RosterRepository(AttendanceDbContext db, ICurrentUser curr
         var now = clock.GetUtcNow().UtcDateTime;
         var actor = currentUser.UserId ?? AuditableEntityInterceptor.SystemActor;
 
-        // One statement: a soft delete of every live entry in the range, reporting what it removed.
+        // One statement: a soft delete of every live entry in the range, reporting what it removed. The audit entries
+        // join the same transaction.
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var changes = await db.Database.SqlQuery<RosterChange>($"""
             SET NOCOUNT ON;
 
@@ -122,6 +134,12 @@ internal sealed class RosterRepository(AttendanceDbContext db, ICurrentUser curr
             FROM @changed
             GROUP BY EmployeeId
             """).ToListAsync(cancellationToken);
+        await AuditAsync(
+            BulkClearAction,
+            changes,
+            change => new { fromDate = change.FirstDate, toDate = change.LastDate, removed = change.Changed },
+            cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         return ToOutcome(employeeIds.Count, changes);
     }
@@ -207,6 +225,22 @@ internal sealed class RosterRepository(AttendanceDbContext db, ICurrentUser curr
             FROM @changed
             GROUP BY EmployeeId
             """).ToListAsync(cancellationToken);
+
+        var shiftPublicId = await db.Shifts.Where(s => s.Id == shiftId).Select(s => s.PublicId).SingleAsync(cancellationToken);
+        await AuditAsync(
+            BulkAssignAction,
+            changes,
+            change => new
+            {
+                fromDate = change.FirstDate,
+                toDate = change.LastDate,
+                shiftId = shiftPublicId,
+                isWeeklyOffOverride,
+                remarks,
+                created = change.Inserted,
+                updated = change.Changed - change.Inserted,
+            },
+            cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         return ToOutcome(employeeIds.Count, changes);
@@ -221,6 +255,48 @@ internal sealed class RosterRepository(AttendanceDbContext db, ICurrentUser curr
         changes.Count == 0 ? null : changes.Max(c => c.LastDate));
 
     public void Add(EmployeeShiftRoster roster) => db.EmployeeShiftRosters.Add(roster);
+
+    /// <summary>
+    /// The audit entries of a set-based assignment or removal (FR-12.1), which the audit interceptor can't see because
+    /// the change tracker isn't involved: one per employee whose entries changed, filed under the employee's PublicId
+    /// (the owning record, as the interceptor files a UserRole under its user), with the dates and counts changed.
+    /// Saved inside the caller's transaction, so the change and its entries commit together.
+    /// </summary>
+    private async Task AuditAsync(
+        string action, IReadOnlyList<RosterChange> changes, Func<RosterChange, object> values, CancellationToken cancellationToken)
+    {
+        if (changes.Count == 0)
+        {
+            return;
+        }
+
+        var ids = changes.Select(c => c.EmployeeId).ToArray();
+        var publicIds = await db.Employees.AsNoTracking()
+            .Where(e => EF.Parameter(ids).Contains(e.Id))
+            .ToDictionaryAsync(e => e.Id, e => e.PublicId, cancellationToken);
+        var userId = currentUser.UserId ?? AuditableEntityInterceptor.SystemActor;
+        var userName = Guid.TryParse(currentUser.UserId, out var userPublicId)
+            ? await db.Users.AsNoTracking().Where(u => u.PublicId == userPublicId).Select(u => u.Email).SingleOrDefaultAsync(cancellationToken)
+            : null;
+        var now = clock.GetUtcNow().UtcDateTime;
+
+        foreach (var change in changes)
+        {
+            db.AuditLogs.Add(AuditLog.Record(
+                nameof(EmployeeShiftRoster),
+                publicIds[change.EmployeeId].ToString(),
+                action,
+                oldValues: null,
+                JsonSerializer.Serialize(values(change), AuditJson),
+                userId,
+                userName,
+                request.IpAddress,
+                request.CorrelationId,
+                now));
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
 
     /// <summary>The entries one employee gained, had changed or lost in a set-based assignment or removal.</summary>
     private sealed class RosterChange

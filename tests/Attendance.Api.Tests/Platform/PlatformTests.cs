@@ -31,6 +31,38 @@ public sealed class PlatformTests(AttendanceApiFactory api)
         (await response.Content.ReadAsStringAsync(Ct)).Should().Be("Healthy");
     }
 
+    [Theory]
+    [InlineData("GET", "/health/live", HttpStatusCode.OK)]
+    [InlineData("GET", "/api/employees", HttpStatusCode.Unauthorized)]
+    [InlineData("POST", "/api/auth/refresh", HttpStatusCode.Unauthorized)]
+    [InlineData("GET", "/api/no-such-route", HttpStatusCode.Unauthorized)]
+    public async Task Every_response_carries_the_security_headers_including_errors(string method, string path, HttpStatusCode expected)
+    {
+        using var client = api.CreateApiClient();
+        using var request = new HttpRequestMessage(new HttpMethod(method), path)
+        {
+            Content = method == "POST" ? JsonContent.Create(new { refreshToken = "unknown" }) : null,
+        };
+
+        var response = await client.SendAsync(request, Ct);
+
+        response.StatusCode.Should().Be(expected);
+        response.Headers.GetValues("X-Content-Type-Options").Should().Equal("nosniff");
+        response.Headers.GetValues("X-Frame-Options").Should().Equal("DENY");
+        response.Headers.GetValues("Referrer-Policy").Should().Equal("no-referrer");
+        response.Headers.GetValues("Content-Security-Policy").Single().Should().StartWith("default-src 'none'").And.Contain("frame-ancestors 'none'");
+    }
+
+    [Fact]
+    public async Task A_host_name_not_in_AllowedHosts_is_refused()
+    {
+        using var client = api.CreateApiClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/health/live");
+        request.Headers.Host = "attacker.example";
+
+        (await client.SendAsync(request, Ct)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
     [Fact]
     public async Task A_supplied_correlation_id_is_echoed_and_included_in_problem_details()
     {

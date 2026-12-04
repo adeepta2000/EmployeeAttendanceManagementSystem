@@ -20,7 +20,12 @@ internal sealed class PasswordResetLinkIssuer(
     TimeProvider timeProvider,
     ILogger<PasswordResetLinkIssuer> logger)
 {
-    public async Task IssueAsync(string email, string clientIp, CancellationToken cancellationToken)
+    public async Task IssueAsync(string email, string clientIp, CancellationToken cancellationToken) =>
+        await IssueAsync(email, clientIp, invitation: false, cancellationToken);
+
+    /// <param name="invitation">A new account set up by an admin (screen 33): the email invites them to choose a
+    /// password, and the link lasts <see cref="AuthOptions.InvitationLinkLifetime"/>.</param>
+    public async Task IssueAsync(string email, string clientIp, bool invitation, CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var user = await users.FindByEmailAsync(email, cancellationToken);
@@ -38,19 +43,21 @@ internal sealed class PasswordResetLinkIssuer(
         }
 
         var policy = options.Value;
+        var lifetime = invitation ? policy.InvitationLinkLifetime : policy.PasswordResetLinkLifetime;
         var token = tokenGenerator.Generate();
         var link = new PasswordResetToken
         {
             UserId = user.Id,
             TokenHash = token.Hash,
-            ExpiresUtc = now + policy.PasswordResetLinkLifetime,
+            ExpiresUtc = now + lifetime,
             CreatedByIp = clientIp,
         };
         resetTokens.Add(link);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
+        var url = ResetUrl(policy.ClientBaseUrl, token.Token);
         await emailSender.SendAsync(
-            PasswordResetEmail.Create(user, ResetUrl(policy.ClientBaseUrl, token.Token), policy.PasswordResetLinkLifetime),
+            invitation ? PasswordResetEmail.CreateInvitation(user, url, lifetime) : PasswordResetEmail.Create(user, url, lifetime),
             cancellationToken);
 
         logger.LogInformation(
@@ -68,6 +75,26 @@ internal sealed class PasswordResetLinkIssuer(
 internal static class PasswordResetEmail
 {
     public const string Subject = "Reset your Nordwin Attendance password";
+
+    public const string InvitationSubject = "Your Nordwin Attendance account";
+
+    public static EmailMessage CreateInvitation(User user, string resetUrl, TimeSpan lifetime)
+    {
+        var greeting = user.Employee is { } employee ? $"Hello {employee.FirstName}," : "Hello,";
+        var body = $"""
+            {greeting}
+
+            An administrator has set up a Nordwin Attendance account for you, signing in as {user.Email}.
+            Open this link within {Math.Ceiling(lifetime.TotalHours):0} hours and choose your password:
+
+            {resetUrl}
+
+            The link works once. If it runs out, use "Forgot password" on the sign-in page.
+
+            Nordwin Attendance
+            """;
+        return new EmailMessage(user.Email, InvitationSubject, body);
+    }
 
     public static EmailMessage Create(User user, string resetUrl, TimeSpan lifetime)
     {

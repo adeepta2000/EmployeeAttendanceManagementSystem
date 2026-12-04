@@ -24,6 +24,9 @@ public sealed class AuthOptions
     [Range(typeof(TimeSpan), "00:05:00", "1.00:00:00")]
     public TimeSpan PasswordResetLinkLifetime { get; set; } = TimeSpan.FromMinutes(30);
 
+    /// <summary>How long the link in a new account's invitation works (screen 33): longer than a reset, since it isn't asked for.</summary>
+    public TimeSpan InvitationLinkLifetime { get; set; } = TimeSpan.FromDays(3);
+
     /// <summary>
     /// The web client's public address, e.g. <c>https://attendance.nordwin.example</c>. Links in emails
     /// point at it. Required: there is no safe default outside Development.

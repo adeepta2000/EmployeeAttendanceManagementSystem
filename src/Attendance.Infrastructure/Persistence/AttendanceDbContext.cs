@@ -9,6 +9,7 @@ using Attendance.Domain.Periods;
 using Attendance.Domain.Processing;
 using Attendance.Domain.Reporting;
 using Attendance.Domain.Scheduling;
+using Attendance.Domain.Settings;
 using Microsoft.EntityFrameworkCore;
 
 namespace Attendance.Infrastructure.Persistence;
@@ -90,6 +91,8 @@ public class AttendanceDbContext(DbContextOptions<AttendanceDbContext> options) 
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     public DbSet<ReportExport> ReportExports => Set<ReportExport>();
+
+    public DbSet<AppSetting> AppSettings => Set<AppSetting>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

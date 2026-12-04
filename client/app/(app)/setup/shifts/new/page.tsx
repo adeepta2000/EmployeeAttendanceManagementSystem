@@ -3,7 +3,7 @@ import { redirect } from "next/navigation"
 import { getTranslations } from "next-intl/server"
 
 import { DesktopOnly } from "@/components/desktop-only"
-import { ShiftEditor } from "@/components/scheduling/shift-editor"
+import { NewShift } from "@/components/scheduling/shift-editor"
 import { getSession } from "@/lib/bff/server-session"
 import { Permissions } from "@/lib/permissions"
 
@@ -19,7 +19,7 @@ export default async function NewShiftPage() {
 
   return (
     <DesktopOnly>
-      <ShiftEditor />
+      <NewShift />
     </DesktopOnly>
   )
 }

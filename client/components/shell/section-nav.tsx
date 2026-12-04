@@ -4,7 +4,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useTranslations } from "next-intl"
 
-import { SINGLE_SCREEN_GROUPS, isActive, type NavGroup } from "@/lib/nav"
+import { isActive, isSingleScreen, type NavGroup } from "@/lib/nav"
 import { cn } from "@/lib/utils"
 
 import { railLabel } from "./rail"
@@ -17,7 +17,7 @@ import { railLabel } from "./rail"
 export function SectionNav({ group }: { group: NavGroup }) {
   const t = useTranslations("nav")
   const pathname = usePathname()
-  if (SINGLE_SCREEN_GROUPS.has(group.id)) return null
+  if (isSingleScreen(group)) return null
 
   return (
     <nav aria-label={railLabel(group, t)} className="hidden min-w-0 md:block">

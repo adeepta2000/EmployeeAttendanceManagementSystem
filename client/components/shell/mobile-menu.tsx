@@ -8,7 +8,7 @@ import { Dialog as DialogPrimitive } from "radix-ui"
 
 import { BrandMark } from "@/components/brand-mark"
 import { Button } from "@/components/ui/button"
-import { SINGLE_SCREEN_GROUPS, isActive, type NavGroup } from "@/lib/nav"
+import { isActive, isSingleScreen, type NavGroup } from "@/lib/nav"
 import { cn } from "@/lib/utils"
 
 import { navIcons } from "./nav-icons"
@@ -52,7 +52,7 @@ export function MobileMenu({
           <nav aria-label={t("label")} className="min-h-0 flex-1 overflow-y-auto px-1 pb-2">
             {groups.map((group) => (
               <div key={group.id} className="py-0.5">
-                {!SINGLE_SCREEN_GROUPS.has(group.id) && (
+                {!isSingleScreen(group) && (
                   <div className="px-1 pt-1.5 pb-0.5 text-12 font-semibold tracking-wide text-on-band-muted uppercase">
                     {t(`groups.${group.id}`)}
                   </div>

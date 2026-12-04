@@ -55,6 +55,20 @@ public sealed class DashboardApiTests(AttendanceApiFactory api)
     }
 
     [Fact]
+    public async Task The_team_dashboard_can_count_direct_reports_only()
+    {
+        var org = await api.CreateOrgAsync();
+        var gm = await api.CreateEmployeeAsync(org, firstName: "Head", lastName: "Office");
+        var lead = await api.CreateEmployeeAsync(org, gm, firstName: "Line", lastName: "Lead");
+        await api.CreateEmployeeAsync(org, lead, firstName: "Floor", lastName: "Worker");
+        await api.CreateEmployeeAsync(org, lead, firstName: "Floor", lastName: "Worker");
+        using var session = await api.SignInAsync(SystemRoles.Manager, gm);
+
+        (await (await session.GetAsync("/api/dashboards/team")).ReadAsync<DashboardDto>()).Headcount.Should().Be(3);
+        (await (await session.GetAsync("/api/dashboards/team?directOnly=true")).ReadAsync<DashboardDto>()).Headcount.Should().Be(1);
+    }
+
+    [Fact]
     public async Task HRs_company_dashboard_has_every_department_and_needs_company_scope()
     {
         var team = await SetUpTeamAsync();
@@ -72,6 +86,28 @@ public sealed class DashboardApiTests(AttendanceApiFactory api)
 
         (await team.Manager.GetAsync("/api/dashboards/company")).StatusCode.Should().Be(HttpStatusCode.Forbidden,
             "a manager has no company-wide scope");
+    }
+
+    [Fact]
+    public async Task Todays_figures_open_into_the_people_behind_them()
+    {
+        var team = await SetUpTeamAsync();
+
+        async Task<List<LiveTodayEmployeeDto>> ListAsync(string filter) =>
+            await (await team.Manager.GetAsync($"/api/dashboards/today?kind=Team&filter={filter}")).ReadAsync<List<LiveTodayEmployeeDto>>();
+
+        (await ListAsync("Present")).Should().ContainSingle().Which.FullName.Should().Be("Rafiq Islam");
+        (await ListAsync("OnLeave")).Should().ContainSingle().Which.FullName.Should().Be("Sumon Roy");
+        (await ListAsync("NotYetIn")).Should().ContainSingle().Which.FullName.Should().Be("Mitu Das");
+        (await ListAsync("Late")).Should().BeEmpty();
+        (await ListAsync("Absent")).Should().BeEmpty();
+
+        (await team.Manager.GetAsync("/api/dashboards/today?kind=Company&filter=Present")).StatusCode
+            .Should().Be(HttpStatusCode.Forbidden, "the company list needs company scope, like the company dashboard");
+
+        using var hr = await api.SignInAsync(SystemRoles.HRManager);
+        var everyone = await (await hr.GetAsync("/api/dashboards/today?kind=Company&filter=Present")).ReadAsync<List<LiveTodayEmployeeDto>>();
+        everyone.Should().Contain(e => e.FullName == "Rafiq Islam").And.Contain(e => e.FullName == "Karim Uddin");
     }
 
     [Fact]

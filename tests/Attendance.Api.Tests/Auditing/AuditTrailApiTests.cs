@@ -147,6 +147,46 @@ public sealed class AuditTrailApiTests(AttendanceApiFactory api)
         (await hr.DeleteAsync("/api/audit-logs")).StatusCode.Should().BeOneOf(HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed);
     }
 
+    [Fact]
+    public async Task Set_based_roster_assignments_and_resets_are_audited_per_employee_in_the_same_transaction()
+    {
+        // The roster's assign and clear run as SQL batches the interceptor can't see, so the repository records them.
+        var org = await api.CreateOrgAsync();
+        var rafiq = await api.CreateEmployeeAsync(org);
+        var salma = await api.CreateEmployeeAsync(org);
+        using var hr = await api.SignInAsync(SystemRoles.HRManager);
+        var shift = await hr.CreateShiftAsync();
+        var from = new DateOnly(Year, 4, 2);
+
+        (await hr.PostAsync("/api/rosters/assign", new
+        {
+            employeeIds = new[] { rafiq.PublicId, salma.PublicId },
+            fromDate = from,
+            toDate = from.AddDays(2),
+            shiftId = shift.PublicId,
+            remarks = "Audit cover",
+        })).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await hr.PostAsync("/api/rosters/clear", new { employeeIds = new[] { rafiq.PublicId }, fromDate = from, toDate = from.AddDays(1) }))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var entries = await api.QueryDbAsync(db => db.AuditLogs.AsNoTracking()
+            .Where(a => a.EntityName == "EmployeeShiftRoster" && (a.EntityId == rafiq.PublicId.ToString() || a.EntityId == salma.PublicId.ToString()))
+            .OrderBy(a => a.Id)
+            .ToListAsync(Ct));
+
+        entries.Select(a => (a.EntityId, a.Action)).Should().BeEquivalentTo(
+        [
+            (rafiq.PublicId.ToString(), "BulkAssign"),
+            (salma.PublicId.ToString(), "BulkAssign"),
+            (rafiq.PublicId.ToString(), "BulkClear"),
+        ]);
+        entries.Should().OnlyContain(a => a.UserId != "system" && a.UserName != null && a.CorrelationId != null);
+
+        var assigned = entries.First(a => a.EntityId == rafiq.PublicId.ToString() && a.Action == "BulkAssign").NewValues;
+        assigned.Should().Contain(shift.PublicId.ToString()).And.Contain("\"created\":3").And.Contain("Audit cover");
+        entries.Single(a => a.Action == "BulkClear").NewValues.Should().Contain("\"removed\":2");
+    }
+
     // ---- Helpers ----------------------------------------------------------------------------------------
 
     private static async Task<IReadOnlyList<AuditLogDto>> AuditAsync(ApiSession session, string query) =>

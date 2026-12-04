@@ -74,7 +74,7 @@ export type MusterRollTotals = {
   holiday: number
   pending: number
   notProcessed: number
-  /** Present, paid leave, weekly offs and holidays count 1; half days ½. */
+  /** Present, paid leave, weekly offs and holidays count 1; half days ½; with half-day leave, the leave half counts only if the leave is paid (BR-11). */
   paid: number
   workedMinutes: number
   otMinutes: number

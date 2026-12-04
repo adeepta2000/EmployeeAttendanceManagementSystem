@@ -4,10 +4,12 @@ using Attendance.Application.Common.Interfaces;
 using Attendance.Application.Notifications;
 using Attendance.Application.Periods;
 using Attendance.Application.Reporting.Exports;
+using Attendance.Application.Settings;
 using Attendance.Domain.Auditing;
 using Attendance.Domain.Notifications;
 using Attendance.Domain.Periods;
 using Attendance.Domain.Reporting;
+using Attendance.Domain.Settings;
 using Attendance.Infrastructure.Persistence.Interceptors;
 using Attendance.Shared.Paging;
 using Microsoft.EntityFrameworkCore;
@@ -175,4 +177,12 @@ internal sealed class ReportExportRepository(AttendanceDbContext db) : IReportEx
 
         return new PagedResult<ReportExport>(items, page, pageSize, total);
     }
+}
+
+internal sealed class AppSettingRepository(AttendanceDbContext db) : IAppSettingRepository
+{
+    public async Task<IReadOnlyList<AppSetting>> ListAsync(CancellationToken cancellationToken) =>
+        await db.AppSettings.ToListAsync(cancellationToken);
+
+    public void Add(AppSetting setting) => db.AppSettings.Add(setting);
 }

@@ -1,6 +1,25 @@
 import { z } from "zod"
 
 import {
+  auditLogListQuerySchema,
+  createRoleSchema,
+  createUserSchema,
+  deactivateUserSchema,
+  liveTodayQuerySchema,
+  overtimeRuleSchema,
+  PUNCH_IMPORT_MAX_BYTES,
+  PUNCH_IMPORT_TYPES,
+  punchImportFieldsSchema,
+  punchImportQuerySchema,
+  roleSchema,
+  setRolePermissionsSchema,
+  setUserRolesSchema,
+  teamDashboardQuerySchema,
+  unlinkedEmployeesQuerySchema,
+  updateSettingsSchema,
+  userListQuerySchema,
+} from "@/lib/schemas/admin"
+import {
   approveRegularizationSchema,
   attendanceDayQuerySchema,
   dailyListQuerySchema,
@@ -104,6 +123,11 @@ export type MultipartFile = {
   maxBytes: number
   /** Allowed extensions (lower case, with the dot) and the MIME types each may be sent as. */
   types: Record<string, readonly string[]>
+  /** The refusal for a file of another type or too large; the leave attachment's wording by default. */
+  typeMessage?: string
+  sizeMessage?: string
+  /** The name the file goes on with (plus its extension); `attachment` by default. */
+  storedName?: string
 }
 
 const routes: BackendRoute[] = [
@@ -207,10 +231,13 @@ const routes: BackendRoute[] = [
   { method: "POST", pattern: "leave-applications/:id/reject", body: rejectLeaveSchema },
   { method: "POST", pattern: "leave-applications/:id/cancel", body: cancelLeaveSchema },
 
-  // Overtime (Phase 5): screens 10, 14's Overtime tab, 17 and 23. Rules are read only here (to explain the
-  // figures and show pre-approval mode); the System Settings screen (36) will edit them.
+  // Overtime (Phase 5): screens 10, 14's Overtime tab, 17 and 23; the rules are edited on System Settings (36).
   { method: "GET", pattern: "overtime-rules", query: overtimeRuleListQuerySchema },
   { method: "GET", pattern: "overtime-rules/effective", query: effectiveOvertimeRuleQuerySchema },
+  { method: "POST", pattern: "overtime-rules", body: overtimeRuleSchema },
+  { method: "PUT", pattern: "overtime-rules/:id", body: overtimeRuleSchema },
+  { method: "POST", pattern: "overtime-rules/:id/deactivate" },
+  { method: "POST", pattern: "overtime-rules/:id/activate" },
   { method: "GET", pattern: "overtime-authorizations", query: overtimeAuthorizationListQuerySchema },
   { method: "POST", pattern: "overtime-authorizations/bulk", body: raiseOvertimeAuthorizationsSchema },
   { method: "PUT", pattern: "overtime-authorizations/:id", body: updateOvertimeAuthorizationSchema },
@@ -241,11 +268,58 @@ const routes: BackendRoute[] = [
   { method: "GET", pattern: "report-exports/:id/download" },
   { method: "GET", pattern: "notifications", query: notificationListQuerySchema },
   { method: "POST", pattern: "notifications/:id/read" },
+  // The bell (Phase 7): polled for a bare count; the list loads when it opens.
+  { method: "GET", pattern: "notifications/unread-count" },
+  { method: "POST", pattern: "notifications/read-all" },
 
   // Period lock (FR-10, screen 25).
   { method: "GET", pattern: "attendance-periods", query: periodListQuerySchema },
   { method: "POST", pattern: "attendance-periods/:year/:month/lock" },
   { method: "POST", pattern: "attendance-periods/:year/:month/unlock", body: unlockPeriodSchema },
+
+  // Dashboards (spec §4.4, screens 12 and 18), and the people behind today's figures.
+  { method: "GET", pattern: "dashboards/company" },
+  { method: "GET", pattern: "dashboards/team", query: teamDashboardQuerySchema },
+  { method: "GET", pattern: "dashboards/today", query: liveTodayQuerySchema },
+
+  // Punch import (FR-3.3, screen 34): the same file twice, `dryRun=true` to preview, then to commit.
+  {
+    method: "POST",
+    pattern: "punches/import",
+    query: punchImportQuerySchema,
+    multipart: {
+      fields: punchImportFieldsSchema,
+      file: {
+        name: "file",
+        maxBytes: PUNCH_IMPORT_MAX_BYTES,
+        types: PUNCH_IMPORT_TYPES,
+        typeMessage: "Choose a .csv or .json export from the device.",
+        sizeMessage: "Choose a file of at most 5 MB.",
+        storedName: "punches",
+      },
+    },
+  },
+
+  // Users & Roles (FR-8.1, FR-8.2, screen 33).
+  { method: "GET", pattern: "users", query: userListQuerySchema },
+  { method: "GET", pattern: "users/unlinked-employees", query: unlinkedEmployeesQuerySchema },
+  { method: "POST", pattern: "users", body: createUserSchema },
+  { method: "GET", pattern: "users/:id" },
+  { method: "PUT", pattern: "users/:id/roles", body: setUserRolesSchema },
+  { method: "POST", pattern: "users/:id/deactivate", body: deactivateUserSchema },
+  { method: "POST", pattern: "users/:id/activate" },
+  { method: "POST", pattern: "users/:id/unlock" },
+  { method: "POST", pattern: "users/:id/password-reset" },
+  { method: "GET", pattern: "roles" },
+  { method: "GET", pattern: "roles/permissions" },
+  { method: "POST", pattern: "roles", body: createRoleSchema },
+  { method: "PUT", pattern: "roles/:id", body: roleSchema },
+  { method: "PUT", pattern: "roles/:id/permissions", body: setRolePermissionsSchema },
+
+  // Audit log (FR-12.2, screen 35) and System Settings (screen 36).
+  { method: "GET", pattern: "audit-logs", query: auditLogListQuerySchema },
+  { method: "GET", pattern: "settings" },
+  { method: "PUT", pattern: "settings", body: updateSettingsSchema },
 ]
 
 /** What each `:name` segment of a pattern must be: PublicIds are GUIDs; a period is a year and a month. */

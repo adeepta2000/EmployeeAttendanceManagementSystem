@@ -14,7 +14,7 @@ import { Pagination } from "@/components/data-table/pagination"
 import { EmployeePicker } from "@/components/employees/employee-picker"
 import { applyApiErrors } from "@/components/forms/api-errors"
 import { SelectField, TextField } from "@/components/forms/fields"
-import { FormAlert } from "@/components/forms/form-alert"
+import { FormAlert, FormNotice } from "@/components/forms/form-alert"
 import { CardTitle, PageHeader, PagePanel, panelToolbarClass } from "@/components/page-header"
 import { useSession } from "@/components/shell/session-context"
 import { Button } from "@/components/ui/button"
@@ -257,6 +257,11 @@ function EmployeeLedger({
 }) {
   const t = useTranslations("leave.ledger")
   const errorText = useErrorText()
+  // Nobody sets their own granted days (the API refuses with leave_balance.self_change), so HR sees their own
+  // ledger read-only.
+  const { employeeId: ownEmployeeId } = useSession()
+  const isOwn = ownEmployeeId === employeeId
+  const canSetBalances = canConfigure && !isOwn
   const balances = useLeaveBalances({ year, employeeId, pageSize: 50 })
   const applications = useLeaveApplications({
     employeeId,
@@ -309,6 +314,8 @@ function EmployeeLedger({
         </p>
       )}
 
+      {canConfigure && isOwn && <FormNotice className="mb-1.5">{t("ownBalanceReadOnly")}</FormNotice>}
+
       {sections.length === 0 && <p className="text-14 text-ink-muted">{t("nothingThisYear", { year })}</p>}
 
       <div className="grid gap-3">
@@ -319,14 +326,14 @@ function EmployeeLedger({
             type={section.type}
             balance={section.balance}
             applications={section.applications}
-            canConfigure={canConfigure}
+            canConfigure={canSetBalances}
             onEdit={() => setEditing({ type: section.type, balance: section.balance })}
             onCancel={setCancelling}
           />
         ))}
       </div>
 
-      {canConfigure && missingTypes.length > 0 && (
+      {canSetBalances && missingTypes.length > 0 && (
         <div className="mt-3 flex flex-wrap items-center gap-1 border-t border-rule-soft pt-2">
           <span className="text-13 text-ink-muted">{t("noBalanceFor")}</span>
           {missingTypes.map((type) => (

@@ -93,6 +93,7 @@ internal sealed class SetLeaveBalanceCommandHandler(
     IEmployeeRepository employees,
     IMasterDataRepository<LeaveType> leaveTypes,
     EmployeeScopeResolver scopes,
+    IUserContextService userContext,
     IUnitOfWork unitOfWork)
     : ICommandHandler<SetLeaveBalanceCommand, Result<LeaveBalanceDto>>
 {
@@ -103,6 +104,11 @@ internal sealed class SetLeaveBalanceCommandHandler(
         if (employee is null)
         {
             return LeaveBalanceErrors.EmployeeNotFound;
+        }
+
+        if ((await userContext.GetCurrentAsync(cancellationToken)).EmployeeId == employee.Id)
+        {
+            return LeaveBalanceErrors.SelfChange;
         }
 
         var leaveType = await leaveTypes.FindAsync(command.LeaveTypeId, cancellationToken);

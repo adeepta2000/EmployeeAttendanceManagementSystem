@@ -4,6 +4,7 @@ using Attendance.Application.Reporting.Abstractions;
 using Attendance.Domain.Leave;
 using Attendance.Domain.Overtime;
 using Attendance.Domain.Processing;
+using Attendance.Domain.Reporting;
 using Attendance.Domain.Scheduling;
 using Attendance.Shared.Results;
 
@@ -68,31 +69,27 @@ internal sealed class ReportService(IReportRepository reports)
                 codes[i] = MusterCode(day);
                 worked += day.WorkedMinutes;
                 ot += day.OtMinutes;
+                paid += PaidDays.For(day.Status, day.Leave, day.LeaveIsPaid);
                 switch (day.Status)
                 {
                     case AttendanceStatus.Present:
                         present++;
                         late += day.LateInMinutes > 0 ? 1 : 0;
-                        paid += 1;
                         break;
                     case AttendanceStatus.HalfDay:
                         halfDay++;
-                        paid += 0.5m;
                         break;
                     case AttendanceStatus.Absent:
                         absent++;
                         break;
                     case AttendanceStatus.OnLeave:
                         leave++;
-                        paid += day.LeaveIsPaid == false ? 0 : 1;
                         break;
                     case AttendanceStatus.WeeklyOff:
                         weeklyOff++;
-                        paid += 1;
                         break;
                     case AttendanceStatus.Holiday:
                         holiday++;
-                        paid += 1;
                         break;
                     case AttendanceStatus.Pending:
                         pending++;

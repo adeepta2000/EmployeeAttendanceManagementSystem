@@ -78,6 +78,41 @@ public sealed class User : BaseEntity, IHasPublicId
         MustChangePassword = false;
     }
 
+    /// <summary>
+    /// Makes the user hold exactly <paramref name="roles"/>: dropped roles are soft-deleted, re-given ones restored and
+    /// new ones added. <see cref="UserRoles"/> must be loaded in full, removed rows included.
+    /// </summary>
+    /// <returns>True if anything changed.</returns>
+    public bool SetRoles(IReadOnlyCollection<Role> roles)
+    {
+        var wanted = roles.ToDictionary(r => r.Id);
+        var changed = false;
+        foreach (var held in UserRoles)
+        {
+            if (wanted.Remove(held.RoleId))
+            {
+                if (held.IsDeleted)
+                {
+                    held.Restore();
+                    changed = true;
+                }
+            }
+            else if (!held.IsDeleted)
+            {
+                held.Remove();
+                changed = true;
+            }
+        }
+
+        foreach (var role in wanted.Values)
+        {
+            UserRoles.Add(new UserRole { User = this, Role = role });
+            changed = true;
+        }
+
+        return changed;
+    }
+
     /// <summary>Ends any lockout and resets the failure count.</summary>
     public void ClearLockout()
     {

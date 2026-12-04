@@ -1,0 +1,20 @@
+# Build context of the API image (repository root). Only global.json, the Directory.*.props and src/ are used.
+**/bin/
+**/obj/
+**/App_Data/
+**/*.user
+**/appsettings.*.Local.json
+**/secrets.json
+.git/
+.github/
+.vs/
+.vscode/
+.idea/
+.claude/
+client/
+tests/
+docs/
+TestResults/
+*.md
+.env
+.env.*
