@@ -24,9 +24,9 @@ public sealed class UserAdministrationApiTests(AttendanceApiFactory api)
     {
         using var admin = await api.SignInAsync(SystemRoles.Admin);
         var org = await api.CreateOrgAsync();
-        var employee = await api.CreateEmployeeAsync(org, firstName: "Shirin", lastName: "Akter");
-        var employeeRole = await RoleIdAsync(admin, SystemRoles.Employee);
         var email = $"shirin.{Guid.NewGuid():N}@nordwin.example";
+        var employee = await api.CreateEmployeeAsync(org, firstName: "Shirin", lastName: "Akter", email: email);
+        var employeeRole = await RoleIdAsync(admin, SystemRoles.Employee);
 
         var unlinked = await (await admin.GetAsync($"/api/users/unlinked-employees?search={employee.EmployeeCode}"))
             .ReadAsync<List<UnlinkedEmployeeDto>>();
@@ -73,7 +73,8 @@ public sealed class UserAdministrationApiTests(AttendanceApiFactory api)
     [Fact]
     public async Task Changing_roles_soft_deletes_and_restores_the_rows_and_takes_effect_at_the_next_token()
     {
-        using var admin = await api.SignInAsync(SystemRoles.Admin);
+        // The HR manager grants the Manager role: IT doesn't hold its permissions (hold-to-grant, SA-01).
+        using var admin = await api.SignInAsync(SystemRoles.HRManager);
         var target = await api.CreateUserAsync(SystemRoles.Employee);
         var (employee, manager) = (await RoleIdAsync(admin, SystemRoles.Employee), await RoleIdAsync(admin, SystemRoles.Manager));
 
@@ -123,7 +124,8 @@ public sealed class UserAdministrationApiTests(AttendanceApiFactory api)
     public async Task The_permission_matrix_needs_a_reason_to_take_away_and_never_widens_a_role_you_hold()
     {
         using var admin = await api.SignInAsync(SystemRoles.Admin);
-        var created = await (await admin.PostAsync("/api/roles", new
+        using var hrManager = await api.SignInAsync(SystemRoles.HRManager);
+        var created = await (await hrManager.PostAsync("/api/roles", new
         {
             name = AttendanceApiFactory.UniqueCode("Payroll"),
             description = "Payroll clerks",
@@ -131,19 +133,21 @@ public sealed class UserAdministrationApiTests(AttendanceApiFactory api)
         })).ReadAsync<RoleDto>(HttpStatusCode.Created);
         created.Permissions.Should().Equal(Permissions.Report.View, Permissions.Report.Export);
 
-        (await (await admin.PutAsync($"/api/roles/{created.Id}/permissions", new { permissions = new[] { Permissions.Report.View } }))
+        (await (await hrManager.PutAsync($"/api/roles/{created.Id}/permissions", new { permissions = new[] { Permissions.Report.View } }))
             .ReadProblemCodeAsync(HttpStatusCode.BadRequest)).Should().Be("role.reason_required");
-        var narrowed = await (await admin.PutAsync($"/api/roles/{created.Id}/permissions", new { permissions = new[] { Permissions.Report.View }, reason = "Exports go through HR" }))
+        var narrowed = await (await hrManager.PutAsync($"/api/roles/{created.Id}/permissions", new { permissions = new[] { Permissions.Report.View }, reason = "Exports go through HR" }))
             .ReadAsync<RoleDto>();
         narrowed.Permissions.Should().Equal(Permissions.Report.View);
 
-        var widened = await (await admin.PutAsync($"/api/roles/{created.Id}/permissions", new { permissions = new[] { Permissions.Report.View, Permissions.Report.Export } }))
+        (await (await admin.PutAsync($"/api/roles/{created.Id}/permissions", new { permissions = new[] { Permissions.Report.View, Permissions.Report.Export } }))
+            .ReadProblemCodeAsync(HttpStatusCode.Forbidden)).Should().Be("role.not_delegable", "IT doesn't hold report.export");
+        var widened = await (await hrManager.PutAsync($"/api/roles/{created.Id}/permissions", new { permissions = new[] { Permissions.Report.View, Permissions.Report.Export } }))
             .ReadAsync<RoleDto>();
         widened.Permissions.Should().Equal(Permissions.Report.View, Permissions.Report.Export);
         var grants = await api.QueryDbAsync(db => db.RolePermissions.IgnoreQueryFilters().CountAsync(rp => rp.Role.PublicId == created.Id, Ct));
         grants.Should().Be(2, "the revoked grant was restored, not inserted again");
 
-        (await (await admin.PutAsync($"/api/roles/{created.Id}/permissions", new { permissions = new[] { "made.up" } }))
+        (await (await hrManager.PutAsync($"/api/roles/{created.Id}/permissions", new { permissions = new[] { "made.up" } }))
             .ReadProblemCodeAsync(HttpStatusCode.BadRequest)).Should().Be("role.permission_not_found");
 
         var adminRole = await RoleIdAsync(admin, SystemRoles.Admin);
@@ -158,7 +162,7 @@ public sealed class UserAdministrationApiTests(AttendanceApiFactory api)
     [Fact]
     public async Task User_management_needs_user_manage()
     {
-        using var hr = await api.SignInAsync(SystemRoles.HRManager);
+        using var hr = await api.SignInAsync(SystemRoles.HROfficer);
 
         (await hr.GetAsync("/api/users")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await hr.GetAsync("/api/roles")).StatusCode.Should().Be(HttpStatusCode.Forbidden);

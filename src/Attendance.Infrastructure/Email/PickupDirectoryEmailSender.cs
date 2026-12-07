@@ -21,9 +21,10 @@ public sealed class EmailOptions
     public string PickupDirectory { get; set; } = "App_Data/mail";
 
     /// <summary>
-    /// How notification emails (FR-11.1) leave the server: <see cref="NotificationTransport.Log"/> (the default, for
-    /// development: nothing is sent, each email is logged without its address) or <see cref="NotificationTransport.Smtp"/>.
-    /// Password-reset emails still go to the pickup directory.
+    /// How notification emails (FR-11.1) leave the server: <see cref="NotificationTransport.Log"/> (the code default:
+    /// nothing is sent, each email is logged without its address), <see cref="NotificationTransport.Pickup"/> (written
+    /// as .eml files to <see cref="PickupDirectory"/>, beside the password-reset emails; what appsettings.json sets for
+    /// now) or <see cref="NotificationTransport.Smtp"/>. Password-reset emails always go to the pickup directory.
     /// </summary>
     public NotificationTransport NotificationTransport { get; set; } = NotificationTransport.Log;
 
@@ -43,6 +44,7 @@ public enum NotificationTransport
 {
     Log = 1,
     Smtp = 2,
+    Pickup = 3,
 }
 
 public sealed class SmtpOptions

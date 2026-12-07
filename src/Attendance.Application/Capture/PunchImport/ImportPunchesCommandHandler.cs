@@ -20,6 +20,7 @@ namespace Attendance.Application.Capture.PunchImport;
 internal sealed class ImportPunchesCommandHandler(
     IPunchLogRepository punches,
     EmployeeScopeResolver scopes,
+    IUserContextService userContext,
     IAttendancePeriodLocks periodLocks,
     IUnitOfWork unitOfWork,
     IDomainEventDispatcher domainEvents,
@@ -73,6 +74,7 @@ internal sealed class ImportPunchesCommandHandler(
 
         // Employees outside the caller's scope read as unknown codes, like everywhere else (FR-8.3).
         var scope = await scopes.GetEmployeeScopeAsync(cancellationToken);
+        var self = (await userContext.GetCurrentAsync(cancellationToken)).EmployeeId;
         var employees = (await punches.FindImportEmployeesAsync([.. parsed.Select(p => p.EmployeeCode).Distinct()], cancellationToken))
             .Where(e => scope.Includes(e.Id))
             .ToDictionary(e => e.EmployeeCode, StringComparer.OrdinalIgnoreCase);
@@ -83,6 +85,14 @@ internal sealed class ImportPunchesCommandHandler(
             if (!employees.TryGetValue(row.EmployeeCode, out var employee))
             {
                 errors.Add(row.Error(Columns.EmployeeCode, $"No employee has the code '{row.EmployeeCode}'."));
+                continue;
+            }
+
+            // Separation of duties (BR-09, FR-3.5): a correction to your own attendance is a regularization that
+            // someone else approves, never an import you run yourself.
+            if (employee.Id == self)
+            {
+                errors.Add(row.Error(Columns.EmployeeCode, "You can't import your own punches. Raise a regularization instead."));
                 continue;
             }
 

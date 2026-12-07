@@ -17,9 +17,10 @@ export const bffConfig = {
 
   /**
    * How many reverse proxies in front of Next.js append to X-Forwarded-For. The client IP passed on to
-   * the API (login rate limit, session metadata) is the entry that many places from the right; with 0,
-   * Next.js is exposed directly and the right-most entry is used. A client can prepend fake entries, but
-   * never forge the ones a trusted proxy appends.
+   * the API (login rate limit, session metadata) is the entry that many places from the right (see
+   * `clientInfo`). A client can prepend fake entries, but never forge the ones a trusted proxy appends.
+   * With 0 the right-most entry is used, which is safe only behind an edge that overwrites the header:
+   * Next.js reached directly keeps a client's own header (security audit SA-02).
    */
   trustedProxyHops: Math.max(0, Number.parseInt(process.env.TRUSTED_PROXY_HOPS ?? "0", 10) || 0),
 

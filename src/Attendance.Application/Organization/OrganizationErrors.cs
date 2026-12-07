@@ -52,6 +52,10 @@ public static class EmployeeErrors
     /// <summary>Also returned for an employee outside the caller's scope (FR-8.3), so the two can't be told apart.</summary>
     public static readonly Error NotFound = new("employee.not_found", "The employee was not found.", ErrorType.NotFound);
 
+    /// <summary>Separation of duties (security audit SA-13): someone else in HR maintains your record.</summary>
+    public static readonly Error SelfChange = new(
+        "employee.self_change", "You can't change your own employee record. Ask someone else in HR.", ErrorType.Forbidden);
+
     public static readonly Error DepartmentNotFound = new(
         "employee.department_not_found", "The department was not found or is inactive.", ErrorType.Validation);
 

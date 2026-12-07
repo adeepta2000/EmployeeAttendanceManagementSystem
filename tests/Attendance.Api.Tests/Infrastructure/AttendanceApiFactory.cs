@@ -209,7 +209,8 @@ public class AttendanceApiFactory : WebApplicationFactory<Program>, IAsyncLifeti
         string lastName = "Employee",
         bool isActive = true,
         EmploymentType employmentType = EmploymentType.Permanent,
-        DateOnly? joiningDate = null)
+        DateOnly? joiningDate = null,
+        string? email = null)
     {
         await using var scope = Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AttendanceDbContext>();
@@ -217,6 +218,7 @@ public class AttendanceApiFactory : WebApplicationFactory<Program>, IAsyncLifeti
         var employee = new Employee
         {
             EmployeeCode = UniqueCode("E"),
+            Email = email,
             FirstName = firstName,
             LastName = lastName,
             DateOfBirth = new DateOnly(1990, 5, 17),

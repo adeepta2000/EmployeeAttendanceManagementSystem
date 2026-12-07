@@ -67,7 +67,7 @@ public sealed class AuthController : ApiControllerBase
 
     /// <summary>
     /// Ends the session the refresh token belongs to. Always succeeds, even for an unknown token. The
-    /// access token stays valid until it expires, so the client must discard it too.
+    /// session's access tokens stop working at once (security audit SA-04).
     /// </summary>
     [HttpPost("logout")]
     [AllowAnonymous]

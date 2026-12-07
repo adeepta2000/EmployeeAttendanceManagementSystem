@@ -94,6 +94,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run lint
       - run: npm run typecheck
+      - run: npm test
 
   docker:
     name: Docker · build and compose smoke test

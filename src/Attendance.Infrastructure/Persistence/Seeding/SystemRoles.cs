@@ -16,13 +16,7 @@ public static class SystemRoles
 
     // Employee.Read lets everyone open their own record; data scoping (FR-8.3) narrows it to themselves,
     // or to their reporting tree for a manager.
-    private static readonly string[] SelfService =
-    [
-        Permissions.Employee.Read,
-        Permissions.Attendance.Punch,
-        Permissions.Regularization.Request,
-        Permissions.Leave.Apply,
-    ];
+    private static readonly string[] SelfService = [.. Permissions.SelfService.Order(StringComparer.Ordinal)];
 
     private static readonly string[] HROfficerPermissions =
     [
@@ -56,9 +50,14 @@ public static class SystemRoles
             Permissions.Scope.Company,
         ]),
 
-        new(HRManager, "HR policy owner: shifts, OT rules, leave policy, holidays and period unlock",
+        // user.manage and overtime.authorize since 2026-12-04 (security audit SA-01): a permission can be granted
+        // only by someone who holds it, so the HR manager grants HR and manager roles (overtime.authorize was held by
+        // the Manager role alone) and IT grants IT roles and self-service logins.
+        new(HRManager, "HR policy owner: shifts, OT rules, leave policy, holidays, period unlock and HR accounts",
         [
             .. HROfficerPermissions,
+            Permissions.User.Manage,
+            Permissions.Overtime.Authorize,
             Permissions.Org.Write,
             Permissions.Shift.Write,
             Permissions.Holiday.Write,

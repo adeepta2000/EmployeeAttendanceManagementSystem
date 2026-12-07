@@ -91,6 +91,8 @@ public static class DependencyInjection
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddScoped<IPasswordResetTokenRepository, PasswordResetTokenRepository>();
         services.AddScoped<IUserContextService, UserContextService>();
+        services.AddScoped<IUserAccessLookup, UserAccessLookup>();
+        services.AddScoped<IAccessSessionCheck, AccessSessionCheck>();
         services.AddScoped<IIdentityAdminRepository, IdentityAdminRepository>();
         services.AddScoped<IAppSettingRepository, AppSettingRepository>();
 
@@ -99,13 +101,17 @@ public static class DependencyInjection
             .Validate(o => o.IsValid, EmailOptions.ValidationMessage)
             .ValidateOnStart();
         services.AddSingleton<IEmailSender, PickupDirectoryEmailSender>();
-        if (configuration.GetSection(EmailOptions.SectionName).Get<EmailOptions>()?.NotificationTransport == NotificationTransport.Smtp)
+        switch (configuration.GetSection(EmailOptions.SectionName).Get<EmailOptions>()?.NotificationTransport)
         {
-            services.AddSingleton<INotificationSender, SmtpNotificationSender>();
-        }
-        else
-        {
-            services.AddSingleton<INotificationSender, LoggingNotificationSender>();
+            case NotificationTransport.Smtp:
+                services.AddSingleton<INotificationSender, SmtpNotificationSender>();
+                break;
+            case NotificationTransport.Pickup:
+                services.AddSingleton<INotificationSender, PickupNotificationSender>();
+                break;
+            default:
+                services.AddSingleton<INotificationSender, LoggingNotificationSender>();
+                break;
         }
 
         services.AddSingleton<BackgroundWorkQueue>();

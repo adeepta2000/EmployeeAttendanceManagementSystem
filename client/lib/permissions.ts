@@ -28,6 +28,18 @@ export const Permissions = {
   Settings: { Write: "settings.write" },
 } as const
 
+/**
+ * Mirror of `Permissions.SelfService` in the API: what every account may be given, so anyone with
+ * `user.manage` may grant it. Any other permission can be granted only by someone who holds it
+ * (hold-to-grant, security audit SA-01).
+ */
+export const SelfServicePermissions: ReadonlySet<string> = new Set([
+  Permissions.Employee.Read,
+  Permissions.Attendance.Punch,
+  Permissions.Regularization.Request,
+  Permissions.Leave.Apply,
+])
+
 type Leaves<T> = T extends string ? T : { [K in keyof T]: Leaves<T[K]> }[keyof T]
 
 export type Permission = Leaves<typeof Permissions>

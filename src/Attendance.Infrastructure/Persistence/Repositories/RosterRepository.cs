@@ -71,11 +71,13 @@ internal sealed class RosterRepository(AttendanceDbContext db, ICurrentUser curr
         long departmentId,
         RosterAssignment assignment,
         EmployeeScope scope,
+        long? excludedEmployeeId,
         CancellationToken cancellationToken)
     {
         var employeeIds = await db.Employees
             .InScope(scope)
             .Where(e => e.DepartmentId == departmentId && e.IsActive && e.JoiningDate <= assignment.ToDate)
+            .Where(e => excludedEmployeeId == null || e.Id != excludedEmployeeId)
             .Select(e => e.Id)
             .ToListAsync(cancellationToken);
         return await AssignAsync(employeeIds, assignment, cancellationToken);

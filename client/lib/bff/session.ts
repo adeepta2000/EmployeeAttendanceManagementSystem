@@ -33,11 +33,23 @@ function decodePayload(token: string): AccessTokenClaims | null {
   }
 }
 
-/** The session in an access token, or null if the token is malformed. Expiry is not checked. */
+const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function isGuid(value: unknown): value is string {
+  return typeof value === "string" && GUID.test(value)
+}
+
+/**
+ * The session in an access token, or null if the token is malformed. Expiry is not checked.
+ *
+ * The API issues only GUIDs for `sub` and `employee_id`. The claims are unverified here and end up in
+ * server-side API paths, so anything else means no session (security audit SA-15).
+ */
 export function readSession(accessToken: string | undefined): Session | null {
   if (!accessToken) return null
   const claims = decodePayload(accessToken)
-  if (!claims || typeof claims.sub !== "string" || typeof claims.exp !== "number") return null
+  if (!claims || !isGuid(claims.sub) || typeof claims.exp !== "number") return null
+  if (claims.employee_id !== undefined && !isGuid(claims.employee_id)) return null
 
   // A JWT carries a repeated claim as an array, and a single one as a plain string.
   const permissions = Array.isArray(claims.permission)
@@ -48,7 +60,7 @@ export function readSession(accessToken: string | undefined): Session | null {
 
   return {
     userId: claims.sub,
-    employeeId: typeof claims.employee_id === "string" ? claims.employee_id : null,
+    employeeId: claims.employee_id ?? null,
     permissions,
     expiresAt: claims.exp,
   }

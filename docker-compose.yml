@@ -97,6 +97,9 @@ services:
       context: client
     environment:
       API_BASE_URL: http://api:8080
+      # 0 is for this local demo only. Exposed to a network, put a reverse proxy in front that sets
+      # X-Forwarded-For and count it here (1), or a client can choose its IP and dodge the login rate
+      # limit (see client/.env.example).
       TRUSTED_PROXY_HOPS: "0"
     networks:
       nordwin:

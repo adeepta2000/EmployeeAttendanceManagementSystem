@@ -45,7 +45,7 @@ public interface IIdentityAdminRepository
     Task<IReadOnlyList<UnlinkedEmployeeDto>> ListUnlinkedEmployeesAsync(string? search, int take, CancellationToken cancellationToken);
 
     /// <summary>The employee's internal ID, active flag and whether a login is already linked; null if there is none.</summary>
-    Task<(long Id, bool IsActive, bool HasLogin)?> FindEmployeeForLinkAsync(Guid publicId, CancellationToken cancellationToken);
+    Task<(long Id, bool IsActive, bool HasLogin, string? Email)?> FindEmployeeForLinkAsync(Guid publicId, CancellationToken cancellationToken);
 
     void AddUser(User user);
 
@@ -164,6 +164,18 @@ public static class IdentityAdminErrors
 
     public static readonly Error SelfChange = new(
         "user.self_change", "You can't change your own account's roles or status. Ask another administrator.", ErrorType.Forbidden);
+
+    /// <summary>Hold-to-grant (security audit SA-01): only self-service permissions, or ones the caller holds.</summary>
+    public static Error NotDelegable(IReadOnlyCollection<string> codes) => new(
+        "role.not_delegable",
+        $"You can only grant permissions you hold yourself. Ask someone who holds {string.Join(", ", codes)}.",
+        ErrorType.Forbidden);
+
+    /// <summary>Security audit SA-03: a login is bound to an employee only at the email HR recorded for them.</summary>
+    public static readonly Error EmployeeEmailMismatch = new(
+        "user.employee_email_mismatch",
+        "A login for an employee must use the email on their employee record. Ask HR to record it first.",
+        ErrorType.Validation);
 
     public static readonly Error SelfGrant = new(
         "role.self_grant",

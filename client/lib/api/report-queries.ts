@@ -29,7 +29,9 @@ export function useReport<T>(id: ReportId, query: Query, enabled = true) {
   return useQuery({
     queryKey: reportKeys.report(id, query),
     queryFn: ({ signal }) => backend.get<T>(`reports/${id}`, query, signal),
-    placeholderData: keepPreviousData,
+    // Keep the previous page only while it is the same report: another report's data has another shape,
+    // and rendering it with this report's preview crashed the hub when switching reports.
+    placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[1] === id ? keepPreviousData(previous) : undefined),
     enabled,
   })
 }

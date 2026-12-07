@@ -41,6 +41,7 @@ public sealed record LeaveBalanceDto(
     decimal AvailableDays);
 
 /// <param name="TotalDays">Working days taken; half days count 0.5.</param>
+/// <param name="Reason">Null for a reader who is neither the applicant nor holds <c>leave.approve</c> (it may be medical).</param>
 /// <param name="HasAttachment">Download it from <c>…/attachment</c>.</param>
 /// <param name="AwaitingLevel">Whose decision it waits for: Manager, Hr, or null once decided or cancelled.</param>
 /// <param name="Days">The working days it takes. Kept as history after rejection or cancellation.</param>
@@ -54,7 +55,7 @@ public sealed record LeaveApplicationDto(
     decimal TotalDays,
     bool IsHalfDayStart,
     bool IsHalfDayEnd,
-    string Reason,
+    string? Reason,
     bool HasAttachment,
     LeaveApplicationStatus Status,
     bool RequiresHrApproval,

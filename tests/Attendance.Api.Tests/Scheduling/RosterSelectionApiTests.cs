@@ -174,7 +174,14 @@ public sealed class RosterSelectionApiTests(AttendanceApiFactory api)
         }
 
         (await RowsAsync(rafiq, outsider, leaver)).Should().BeEmpty("a refused selection saves nothing");
-        (await AssignAsync(manager, [nusrat, rafiq], shift, From, To)).EmployeeCount.Should().Be(2);
+        (await AssignAsync(manager, [rafiq], shift, From, To)).EmployeeCount.Should().Be(1);
+
+        // Nobody rosters themselves (security audit SA-12): a selection that includes the manager is refused whole.
+        var withSelf = await manager.PostAsync("/api/rosters/assign", new
+        {
+            employeeIds = new[] { nusrat.PublicId, rafiq.PublicId }, fromDate = From, toDate = To, shiftId = shift.PublicId,
+        });
+        (await withSelf.ReadProblemCodeAsync(HttpStatusCode.Forbidden)).Should().Be("roster.self_change");
     }
 
     [Fact]

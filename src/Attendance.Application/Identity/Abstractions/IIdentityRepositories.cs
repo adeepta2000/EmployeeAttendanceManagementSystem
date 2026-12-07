@@ -18,7 +18,22 @@ public interface IUserRepository
 
     /// <summary>The distinct permission codes granted to the user through all of their roles.</summary>
     Task<IReadOnlyList<string>> GetPermissionCodesAsync(long userId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Counts a failed sign-in (or wrong current password) with one atomic statement, so parallel guesses are all
+    /// counted (security audit SA-10), with the same rule as <see cref="User.RegisterFailedLogin"/>: an expired lockout
+    /// starts a fresh count, and reaching <paramref name="maxFailedAttempts"/> locks the account. Saved at once, outside
+    /// the unit of work; the tracked <paramref name="user"/> is updated to the stored values. A lockout is audited.
+    /// </summary>
+    Task<FailedSignIn> RegisterFailedLoginAsync(
+        User user, DateTime nowUtc, int maxFailedAttempts, TimeSpan lockoutDuration, CancellationToken cancellationToken);
 }
+
+/// <summary>The account's state after a counted failure.</summary>
+/// <param name="FailedLoginCount">Failures counted so far, this one included.</param>
+/// <param name="LockoutEndUtc">When the lockout ends, if the account is locked.</param>
+/// <param name="LockedOut">True if this failure reached the limit and locked (or re-locked) the account.</param>
+public sealed record FailedSignIn(int FailedLoginCount, DateTime? LockoutEndUtc, bool LockedOut);
 
 public interface IRefreshTokenRepository
 {

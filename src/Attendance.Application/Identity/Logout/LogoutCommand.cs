@@ -5,8 +5,8 @@ using FluentValidation;
 namespace Attendance.Application.Identity.Logout;
 
 /// <summary>
-/// Ends the session the refresh token belongs to by revoking its whole family. The access token
-/// stays valid until it expires (at most 15 minutes), so the client must discard it too.
+/// Ends the session the refresh token belongs to by revoking its whole family. Its access tokens stop
+/// working at once: the API checks the token's session on every request (security audit SA-04).
 /// </summary>
 public sealed record LogoutCommand(string RefreshToken) : ICommand<Result>
 {

@@ -28,12 +28,18 @@ internal sealed class LoginCommandHandler(
             {
                 return await SignInAsync(command, cancellationToken);
             }
-            catch (ConcurrencyConflictException) when (attempt < MaxSaveAttempts)
+            catch (ConcurrencyConflictException)
             {
-                // A concurrent sign-in to the same account changed its failure count first
-                // (FailedLoginCount is a concurrency token). Start over from the database so that
-                // parallel guesses can't slip past the lockout uncounted.
+                // A concurrent sign-in to the same account changed its failure count between our read and a
+                // successful sign-in's save (FailedLoginCount is a concurrency token). Start over from the database.
+                // Failures are counted atomically and never conflict (security audit SA-10). If the conflicts don't
+                // stop, answer with the same generic 401 as every other refusal, never a distinguishable 409.
                 unitOfWork.DiscardChanges();
+                if (attempt >= MaxSaveAttempts)
+                {
+                    logger.LogWarning("Sign-in from {ClientIp} rejected: the account kept changing concurrently", command.ClientIp);
+                    return AuthErrors.InvalidCredentials;
+                }
             }
         }
     }
@@ -65,20 +71,20 @@ internal sealed class LoginCommandHandler(
         if (check == PasswordCheck.Failed)
         {
             var policy = options.Value;
-            var lockedOut = user.RegisterFailedLogin(now, policy.MaxFailedLoginAttempts, policy.LockoutDuration);
-            await unitOfWork.SaveChangesAsync(cancellationToken);
+            var failure = await users.RegisterFailedLoginAsync(
+                user, now, policy.MaxFailedLoginAttempts, policy.LockoutDuration, cancellationToken);
 
-            if (lockedOut)
+            if (failure.LockedOut)
             {
                 logger.LogWarning(
                     "User {UserId} locked out until {LockoutEndUtc:o} after {FailedLoginCount} failed sign-ins, the last from {ClientIp}",
-                    user.PublicId, user.LockoutEndUtc, user.FailedLoginCount, command.ClientIp);
+                    user.PublicId, failure.LockoutEndUtc, failure.FailedLoginCount, command.ClientIp);
             }
             else
             {
                 logger.LogWarning(
                     "Sign-in for user {UserId} from {ClientIp} rejected: wrong password ({FailedLoginCount} of {MaxFailedLoginAttempts})",
-                    user.PublicId, command.ClientIp, user.FailedLoginCount, policy.MaxFailedLoginAttempts);
+                    user.PublicId, command.ClientIp, failure.FailedLoginCount, policy.MaxFailedLoginAttempts);
             }
 
             return AuthErrors.InvalidCredentials;

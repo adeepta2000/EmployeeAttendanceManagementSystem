@@ -58,13 +58,14 @@ internal sealed class ChangePasswordCommandHandler(
 
         if (passwordHasher.Verify(user.PasswordHash, command.CurrentPassword) == PasswordCheck.Failed)
         {
-            var lockedOut = user.RegisterFailedLogin(now, policy.MaxFailedLoginAttempts, policy.LockoutDuration);
-            await unitOfWork.SaveChangesAsync(cancellationToken);
+            // Counted atomically, so parallel wrong guesses are all counted (security audit SA-10).
+            var failure = await users.RegisterFailedLoginAsync(
+                user, now, policy.MaxFailedLoginAttempts, policy.LockoutDuration, cancellationToken);
 
             logger.LogWarning(
                 "Password change for user {UserId} from {ClientIp} rejected: wrong current password ({FailedLoginCount} of {MaxFailedLoginAttempts})",
-                user.PublicId, command.ClientIp, user.FailedLoginCount, policy.MaxFailedLoginAttempts);
-            return lockedOut ? AuthErrors.LockedOut(policy.LockoutDuration) : AuthErrors.InvalidCurrentPassword;
+                user.PublicId, command.ClientIp, failure.FailedLoginCount, policy.MaxFailedLoginAttempts);
+            return failure.LockedOut ? AuthErrors.LockedOut(policy.LockoutDuration) : AuthErrors.InvalidCurrentPassword;
         }
 
         var endedSessions = await passwords.ReplaceAsync(user, command.NewPassword, now, cancellationToken);

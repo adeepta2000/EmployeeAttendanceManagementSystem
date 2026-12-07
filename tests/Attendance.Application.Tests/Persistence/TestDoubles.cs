@@ -32,6 +32,13 @@ internal sealed class TestCurrentUser : ICurrentUser
     public IReadOnlyCollection<string> Permissions { get; set; } = [];
 }
 
+internal sealed class TestRequestContext : IRequestContext
+{
+    public string? IpAddress { get; set; }
+
+    public string? CorrelationId { get; set; }
+}
+
 /// <summary>The production model plus <see cref="SoftDeletableProbe"/> and <see cref="AppendOnlyProbe"/>.</summary>
 internal sealed class TestDbContext(DbContextOptions<AttendanceDbContext> options) : AttendanceDbContext(options)
 {

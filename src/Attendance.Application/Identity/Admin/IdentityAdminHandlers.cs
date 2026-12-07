@@ -153,6 +153,7 @@ internal sealed class ListUnlinkedEmployeesQueryHandler(IIdentityAdminRepository
 internal sealed class CreateUserCommandHandler(
     IIdentityAdminRepository repository,
     IPasswordHasher passwordHasher,
+    IUserContextService userContext,
     IUnitOfWork unitOfWork,
     IBackgroundWorkQueue backgroundWork,
     ILogger<CreateUserCommandHandler> logger)
@@ -172,6 +173,12 @@ internal sealed class CreateUserCommandHandler(
             return IdentityAdminErrors.UnknownRole;
         }
 
+        if (PermissionDelegation.NotDelegable(
+                await userContext.GetCurrentAsync(cancellationToken), roles.SelectMany(r => r.GrantedCodes)) is { Count: > 0 } withheld)
+        {
+            return IdentityAdminErrors.NotDelegable(withheld);
+        }
+
         long? employeeId = null;
         if (command.EmployeeId is { } employeePublicId)
         {
@@ -189,6 +196,13 @@ internal sealed class CreateUserCommandHandler(
             if (employee.Value.HasLogin)
             {
                 return IdentityAdminErrors.EmployeeHasLogin;
+            }
+
+            // Binding a login to someone's employee record lets its holder act as them, so the invitation must go to
+            // the address HR recorded for that person, not to one the account creator chose (SA-03).
+            if (employee.Value.Email is not { } recorded || User.NormalizeEmail(recorded) != email)
+            {
+                return IdentityAdminErrors.EmployeeEmailMismatch;
             }
 
             employeeId = employee.Value.Id;
@@ -253,6 +267,13 @@ internal sealed class SetUserRolesCommandHandler(IIdentityAdminRepository reposi
         if (roles.Count != ids.Count)
         {
             return IdentityAdminErrors.UnknownRole;
+        }
+
+        // Only roles being added are checked: taking a role away never grants anything.
+        var held = user.UserRoles.Where(ur => !ur.IsDeleted).Select(ur => ur.RoleId).ToHashSet();
+        if (PermissionDelegation.NotDelegable(current, roles.Where(r => !held.Contains(r.Id)).SelectMany(r => r.GrantedCodes)) is { Count: > 0 } withheld)
+        {
+            return IdentityAdminErrors.NotDelegable(withheld);
         }
 
         if (user.SetRoles(roles))
@@ -395,7 +416,7 @@ internal sealed class SendPasswordResetLinkCommandHandler(
     }
 }
 
-internal sealed class CreateRoleCommandHandler(IIdentityAdminRepository repository, IUnitOfWork unitOfWork)
+internal sealed class CreateRoleCommandHandler(IIdentityAdminRepository repository, IUserContextService userContext, IUnitOfWork unitOfWork)
     : ICommandHandler<CreateRoleCommand, Result<RoleDto>>
 {
     public async Task<Result<RoleDto>> HandleAsync(CreateRoleCommand command, CancellationToken cancellationToken)
@@ -405,6 +426,11 @@ internal sealed class CreateRoleCommandHandler(IIdentityAdminRepository reposito
         if (permissions.Count != codes.Count)
         {
             return IdentityAdminErrors.UnknownPermission;
+        }
+
+        if (PermissionDelegation.NotDelegable(await userContext.GetCurrentAsync(cancellationToken), codes) is { Count: > 0 } withheld)
+        {
+            return IdentityAdminErrors.NotDelegable(withheld);
         }
 
         var role = new Role { Name = command.Name.Trim(), Description = Blank(command.Description) };
@@ -499,6 +525,11 @@ internal sealed class SetRolePermissionsCommandHandler(
             return IdentityAdminErrors.SelfGrant;
         }
 
+        if (PermissionDelegation.NotDelegable(current, codes.Where(code => !before.Contains(code))) is { Count: > 0 } withheld)
+        {
+            return IdentityAdminErrors.NotDelegable(withheld);
+        }
+
         if (removing.Count > 0 && string.IsNullOrWhiteSpace(command.Reason))
         {
             return IdentityAdminErrors.ReasonRequired;
@@ -522,6 +553,21 @@ internal sealed class SetRolePermissionsCommandHandler(
             "Role {RoleId}: {Added} permissions granted, {Removed} revoked", role.PublicId, added.Count, removed.Count);
         return RoleDtos.Find(await repository.ListRolesAsync(cancellationToken), role.PublicId);
     }
+}
+
+/// <summary>
+/// Hold-to-grant (security audit SA-01): managing users lets you hand out self-service permissions and the ones you
+/// hold yourself, never more. Without it a user manager could create a role with any permission and an account at an
+/// email they control, and so obtain every permission in two steps that no self-grant check sees.
+/// </summary>
+internal static class PermissionDelegation
+{
+    /// <returns>The codes in <paramref name="codes"/> the caller may not grant, sorted; empty when all are allowed.</returns>
+    public static IReadOnlyList<string> NotDelegable(UserContext caller, IEnumerable<string> codes) =>
+        [.. codes
+            .Where(code => !Domain.Identity.Permissions.SelfService.Contains(code) && !caller.HasPermission(code))
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)];
 }
 
 internal static class RoleDtos

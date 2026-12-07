@@ -9,8 +9,8 @@ using Microsoft.IdentityModel.Tokens;
 namespace Attendance.Infrastructure.Identity;
 
 /// <summary>
-/// Issues HMAC-SHA256 signed JWTs. The claims are the user's PublicId, their employee's PublicId and
-/// one claim per permission: no internal IDs, roles or personal data.
+/// Issues HMAC-SHA256 signed JWTs. The claims are the user's PublicId, their employee's PublicId, the session
+/// (refresh-token family) ID and one claim per permission: no internal IDs, roles or personal data.
 /// </summary>
 internal sealed class JwtAccessTokenIssuer(IOptions<JwtOptions> jwtOptions, IOptions<AuthOptions> authOptions)
     : IAccessTokenIssuer
@@ -26,6 +26,7 @@ internal sealed class JwtAccessTokenIssuer(IOptions<JwtOptions> jwtOptions, IOpt
         {
             new(AuthClaimTypes.Subject, subject.UserPublicId.ToString()),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+            new(AuthClaimTypes.SessionId, subject.SessionId.ToString()),
         };
         if (subject.EmployeePublicId is { } employeeId)
         {

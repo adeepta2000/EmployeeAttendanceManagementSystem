@@ -46,6 +46,7 @@ public interface IRosterRepository
         long departmentId,
         RosterAssignment assignment,
         EmployeeScope scope,
+        long? excludedEmployeeId,
         CancellationToken cancellationToken);
 
     /// <summary>

@@ -12,6 +12,12 @@ public static class AuthClaimTypes
     /// <summary>The linked employee's PublicId; absent for an account with no employee record.</summary>
     public const string EmployeeId = "employee_id";
 
+    /// <summary>
+    /// The session the token belongs to: its refresh-token family's ID. The API refuses the token once the session has
+    /// ended (security audit SA-04). A token without it is refused.
+    /// </summary>
+    public const string SessionId = "sid";
+
     /// <summary>One claim per permission code (FR-8.2). Roles are never put in the token.</summary>
     public const string Permission = "permission";
 

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Mail;
 using System.Text;
+using Attendance.Application.Common.Interfaces;
 using Attendance.Application.Notifications.Outbox;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -50,7 +51,25 @@ internal sealed class SmtpNotificationSender(IOptions<EmailOptions> options, ILo
 }
 
 /// <summary>
-/// The development transport (<c>Email:NotificationTransport = Log</c>, the default): sends nothing and logs that an
+/// Writes notification emails as .eml files to the pickup directory (<c>Email:NotificationTransport = Pickup</c>),
+/// through the same <see cref="IEmailSender"/> as the password-reset emails, so every email of the app lands in
+/// one folder (<c>App_Data/mail</c> by default). Nothing is delivered.
+/// </summary>
+internal sealed class PickupNotificationSender(IEmailSender emailSender, ILogger<PickupNotificationSender> logger) : INotificationSender
+{
+    public async Task SendAsync(NotificationEmail email, CancellationToken cancellationToken)
+    {
+        await emailSender.SendAsync(new EmailMessage(email.To, email.Subject, email.TextBody), cancellationToken);
+        // The subject may name an employee (full PII stays out of logs, spec §2.6), so the log names the kind only.
+        logger.LogInformation(
+            "{NotificationKind} notification email for user {UserId} written to the pickup directory",
+            email.Kind,
+            email.RecipientUserId);
+    }
+}
+
+/// <summary>
+/// The development transport (<c>Email:NotificationTransport = Log</c>, the code default): sends nothing and logs that an
 /// email would have gone out, naming the user by PublicId, never by address.
 /// </summary>
 internal sealed class LoggingNotificationSender(ILogger<LoggingNotificationSender> logger) : INotificationSender

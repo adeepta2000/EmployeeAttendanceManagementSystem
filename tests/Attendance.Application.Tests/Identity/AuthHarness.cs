@@ -59,7 +59,7 @@ internal sealed class AuthHarness : IDisposable
         await using var context = _db.CreateContext();
         var unitOfWork = new UnitOfWork(context, new RecordingDomainEventDispatcher());
         var handler = new LoginCommandHandler(
-            new UserRepository(context),
+            new UserRepository(context, new TestCurrentUser(), new TestRequestContext()),
             new IdentityPasswordHasher(),
             CreateSessions(context, new RefreshTokenRepository(context), unitOfWork),
             unitOfWork,
@@ -123,7 +123,7 @@ internal sealed class AuthHarness : IDisposable
         IRefreshTokenRepository refreshTokens,
         IUnitOfWork unitOfWork) =>
         new(
-            new UserRepository(context),
+            new UserRepository(context, new TestCurrentUser(), new TestRequestContext()),
             refreshTokens,
             new JwtAccessTokenIssuer(_jwtOptions, _authOptions),
             TokenGenerator,

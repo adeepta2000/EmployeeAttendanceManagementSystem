@@ -16,12 +16,15 @@ namespace Attendance.Application.Scheduling.Rosters;
 // Every handler resolves the employee through the caller's scope (FR-8.3): a manager rosters their own
 // reporting tree, HR the whole company. Each change to an entry raises AttendanceRecalculationRequested
 // (FR-2.5); the unit of work dispatches it once the change is saved. No entry of a locked month changes (FR-10.1).
+// Nobody rosters themselves (roster.self_change): a weekly-off override turns an absence into a paid day, so a
+// change to your own roster needs someone else, like a regularization does (BR-09).
 
 internal sealed class CreateRosterEntryCommandHandler(
     IRosterRepository rosters,
     IEmployeeRepository employees,
     IMasterDataRepository<Shift> shifts,
     EmployeeScopeResolver scopes,
+    IUserContextService userContext,
     IAttendancePeriodLocks periodLocks,
     IUnitOfWork unitOfWork)
     : ICommandHandler<CreateRosterEntryCommand, Result<RosterEntryDto>>
@@ -38,6 +41,11 @@ internal sealed class CreateRosterEntryCommandHandler(
         if (employee is not { IsActive: true })
         {
             return RosterErrors.EmployeeNotFound;
+        }
+
+        if (await userContext.IsSelfAsync(employee.Id, cancellationToken))
+        {
+            return RosterErrors.SelfChange;
         }
 
         if (command.RosterDate < employee.JoiningDate)
@@ -80,6 +88,7 @@ internal sealed class UpdateRosterEntryCommandHandler(
     IRosterRepository rosters,
     IMasterDataRepository<Shift> shifts,
     EmployeeScopeResolver scopes,
+    IUserContextService userContext,
     IAttendancePeriodLocks periodLocks,
     IUnitOfWork unitOfWork)
     : ICommandHandler<UpdateRosterEntryCommand, Result<RosterEntryDto>>
@@ -91,6 +100,11 @@ internal sealed class UpdateRosterEntryCommandHandler(
         if (roster is null)
         {
             return RosterErrors.NotFound;
+        }
+
+        if (await userContext.IsSelfAsync(roster.EmployeeId, cancellationToken))
+        {
+            return RosterErrors.SelfChange;
         }
 
         if (await periodLocks.CheckUnlockedAsync(roster.RosterDate, roster.RosterDate, RosterLocks.Subject, cancellationToken) is { } locked)
@@ -113,7 +127,11 @@ internal sealed class UpdateRosterEntryCommandHandler(
 }
 
 internal sealed class DeleteRosterEntryCommandHandler(
-    IRosterRepository rosters, EmployeeScopeResolver scopes, IAttendancePeriodLocks periodLocks, IUnitOfWork unitOfWork)
+    IRosterRepository rosters,
+    EmployeeScopeResolver scopes,
+    IUserContextService userContext,
+    IAttendancePeriodLocks periodLocks,
+    IUnitOfWork unitOfWork)
     : ICommandHandler<DeleteRosterEntryCommand, Result>
 {
     public async Task<Result> HandleAsync(DeleteRosterEntryCommand command, CancellationToken cancellationToken)
@@ -123,6 +141,11 @@ internal sealed class DeleteRosterEntryCommandHandler(
         if (roster is null)
         {
             return Result.Failure(RosterErrors.NotFound);
+        }
+
+        if (await userContext.IsSelfAsync(roster.EmployeeId, cancellationToken))
+        {
+            return Result.Failure(RosterErrors.SelfChange);
         }
 
         if (await periodLocks.CheckUnlockedAsync(roster.RosterDate, roster.RosterDate, RosterLocks.Subject, cancellationToken) is { } locked)
@@ -142,6 +165,7 @@ internal sealed class BulkAssignRosterCommandHandler(
     IDepartmentRepository departments,
     IMasterDataRepository<Shift> shifts,
     EmployeeScopeResolver scopes,
+    IUserContextService userContext,
     IAttendancePeriodLocks periodLocks,
     IDomainEventDispatcher domainEvents,
     ILogger<BulkAssignRosterCommandHandler> logger)
@@ -169,7 +193,9 @@ internal sealed class BulkAssignRosterCommandHandler(
         var scope = await scopes.GetEmployeeScopeAsync(cancellationToken);
         var assignment = new RosterAssignment(
             command.FromDate, command.ToDate, shift.Id, command.IsWeeklyOffOverride, OrgCodes.NullIfBlank(command.Remarks));
-        var outcome = await rosters.AssignToDepartmentAsync(department.Id, assignment, scope, cancellationToken);
+        // The caller's own row is left out of a department assignment rather than refusing the whole department.
+        var self = (await userContext.GetCurrentAsync(cancellationToken)).EmployeeId;
+        var outcome = await rosters.AssignToDepartmentAsync(department.Id, assignment, scope, self, cancellationToken);
         await domainEvents.RequestRecalculationAsync(outcome, cancellationToken);
 
         logger.LogInformation(
@@ -186,6 +212,7 @@ internal sealed class AssignRosterCommandHandler(
     IEmployeeRepository employees,
     IMasterDataRepository<Shift> shifts,
     EmployeeScopeResolver scopes,
+    IUserContextService userContext,
     IAttendancePeriodLocks periodLocks,
     IDomainEventDispatcher domainEvents,
     ILogger<AssignRosterCommandHandler> logger)
@@ -204,6 +231,11 @@ internal sealed class AssignRosterCommandHandler(
         if (employeeIds.Count != command.EmployeeIds.Count)
         {
             return RosterErrors.EmployeeNotFound;
+        }
+
+        if (await userContext.IncludesSelfAsync(employeeIds, cancellationToken))
+        {
+            return RosterErrors.SelfChange;
         }
 
         var shift = await shifts.FindAsync(command.ShiftId, cancellationToken);
@@ -230,6 +262,7 @@ internal sealed class ClearRosterCommandHandler(
     IRosterRepository rosters,
     IEmployeeRepository employees,
     EmployeeScopeResolver scopes,
+    IUserContextService userContext,
     IAttendancePeriodLocks periodLocks,
     IDomainEventDispatcher domainEvents,
     ILogger<ClearRosterCommandHandler> logger)
@@ -247,6 +280,11 @@ internal sealed class ClearRosterCommandHandler(
         if (employeeIds.Count != command.EmployeeIds.Count)
         {
             return RosterErrors.EmployeeNotFound;
+        }
+
+        if (await userContext.IncludesSelfAsync(employeeIds, cancellationToken))
+        {
+            return RosterErrors.SelfChange;
         }
 
         var outcome = await rosters.RemoveAsync(employeeIds, command.FromDate, command.ToDate, cancellationToken);

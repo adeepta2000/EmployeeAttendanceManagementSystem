@@ -77,7 +77,8 @@ export type LeaveApplication = {
   totalDays: number
   isHalfDayStart: boolean
   isHalfDayEnd: boolean
-  reason: string
+  /** Null unless you are the applicant or hold leave.approve (it may be medical). */
+  reason: string | null
   hasAttachment: boolean
   status: LeaveApplicationStatus
   requiresHrApproval: boolean

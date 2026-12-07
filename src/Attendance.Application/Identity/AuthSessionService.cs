@@ -34,7 +34,7 @@ internal sealed class AuthSessionService(
     {
         var permissions = await users.GetPermissionCodesAsync(user.Id, cancellationToken);
         var accessToken = accessTokenIssuer.Issue(
-            new AccessTokenSubject(user.PublicId, user.Employee?.PublicId, permissions, user.MustChangePassword), nowUtc);
+            new AccessTokenSubject(user.PublicId, user.Employee?.PublicId, permissions, familyId, user.MustChangePassword), nowUtc);
 
         var refreshToken = refreshTokenGenerator.Generate();
         var stored = new RefreshToken

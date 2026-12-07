@@ -77,6 +77,7 @@ internal sealed class SetEmployeeScheduleCommandHandler(
     IMasterDataRepository<Shift> shifts,
     IWeeklyOffPatternRepository patterns,
     EmployeeScopeResolver scopes,
+    IUserContextService userContext,
     IUnitOfWork unitOfWork)
     : ICommandHandler<SetEmployeeScheduleCommand, Result<EmployeeScheduleDto>>
 {
@@ -87,6 +88,12 @@ internal sealed class SetEmployeeScheduleCommandHandler(
         if (employee is null)
         {
             return EmployeeErrors.NotFound;
+        }
+
+        // Your default shift and pattern decide your paid days, like the roster (roster.self_change).
+        if (await userContext.IsSelfAsync(employee.Id, cancellationToken))
+        {
+            return RosterErrors.SelfChange;
         }
 
         // Only a changed assignment is looked up, so an unchanged one survives its shift or pattern retiring.

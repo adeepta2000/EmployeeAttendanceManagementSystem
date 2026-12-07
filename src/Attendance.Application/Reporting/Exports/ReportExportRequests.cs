@@ -302,9 +302,24 @@ internal sealed class ExportReportCommandHandler(
     }
 }
 
+/// <summary>
+/// Whether the requester may still have an export (security audit SA-09). The file holds what their scope allowed when
+/// they asked, so it is theirs only while their account is active, they still hold <c>report.export</c> and their
+/// current scope covers the stored one. Checked against the database, not the access token, when the file is made, read
+/// and downloaded.
+/// </summary>
+internal static class ExportAccess
+{
+    public static async Task<bool> StillAllowedAsync(IUserAccessLookup access, ReportExport export, CancellationToken cancellationToken) =>
+        await access.FindActiveAsync(export.RequestedByUserId, cancellationToken) is { } requester
+        && requester.HasPermission(Domain.Identity.Permissions.Report.Export)
+        && requester.Scope.Covers(ReportExportStorage.DeserializeScope(export.ScopeEmployeeIds));
+}
+
 internal sealed class RunReportExportCommandHandler(
     ReportExporter exporter,
     IReportExportRepository exports,
+    IUserAccessLookup access,
     INotificationRepository notifications,
     Common.Files.IFileStore files,
     IUnitOfWork unitOfWork,
@@ -320,6 +335,12 @@ internal sealed class RunReportExportCommandHandler(
         if (export is null || export.Status == ReportExportStatus.Succeeded)
         {
             return export?.Status ?? ReportExportStatus.Failed;
+        }
+
+        if (!await ExportAccess.StillAllowedAsync(access, export, cancellationToken))
+        {
+            logger.LogWarning("Report export {ExportId} not generated: its requester no longer has the access it was asked with", export.PublicId);
+            return await FailAsync(export, "You no longer have the access this export was requested with, so it wasn't generated.");
         }
 
         export.Start(timeProvider.GetUtcNow().UtcDateTime);
@@ -384,14 +405,16 @@ internal sealed class RunReportExportCommandHandler(
     }
 }
 
-internal sealed class GetReportExportQueryHandler(IReportExportRepository exports, IUserContextService userContext)
+internal sealed class GetReportExportQueryHandler(IReportExportRepository exports, IUserContextService userContext, IUserAccessLookup access)
     : IQueryHandler<GetReportExportQuery, Result<ReportExportDto>>
 {
     public async Task<Result<ReportExportDto>> HandleAsync(GetReportExportQuery query, CancellationToken cancellationToken)
     {
         var current = await userContext.GetCurrentAsync(cancellationToken);
         var export = await exports.FindForUserAsync(query.PublicId, current.UserId, cancellationToken);
-        return export is null ? ReportErrors.ExportNotFound : export.ToDto();
+        return export is null || !await ExportAccess.StillAllowedAsync(access, export, cancellationToken)
+            ? ReportErrors.ExportNotFound
+            : export.ToDto();
     }
 }
 
@@ -409,16 +432,17 @@ internal sealed class ListReportExportsQueryHandler(IReportExportRepository expo
 internal sealed class DownloadReportExportQueryHandler(
     IReportExportRepository exports,
     IUserContextService userContext,
+    IUserAccessLookup access,
     Common.Files.IFileStore files,
     IEnumerable<IReportRenderer> renderers)
     : IQueryHandler<DownloadReportExportQuery, Result<ReportFileStream>>
 {
     public async Task<Result<ReportFileStream>> HandleAsync(DownloadReportExportQuery query, CancellationToken cancellationToken)
     {
-        // Only the requester: the file holds what their scope allowed when they asked (FR-8.3).
+        // Only the requester, and only while they keep the access it was made with (FR-8.3, security audit SA-09).
         var current = await userContext.GetCurrentAsync(cancellationToken);
         var export = await exports.FindForUserAsync(query.PublicId, current.UserId, cancellationToken);
-        if (export is null)
+        if (export is null || !await ExportAccess.StillAllowedAsync(access, export, cancellationToken))
         {
             return ReportErrors.ExportNotFound;
         }

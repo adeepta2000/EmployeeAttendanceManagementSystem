@@ -10,6 +10,8 @@ namespace Attendance.Application.Organization.Employees;
 
 // Every handler resolves the target employee through the caller's scope (FR-8.3). One outside it gets
 // the same NotFound as one that doesn't exist, so a write can't be used to probe for employees either.
+// Nobody edits, deactivates or reactivates their own record (employee.self_change, security audit SA-13): it
+// decides their reporting manager, and so who approves them, and their employment dates.
 
 internal sealed class CreateEmployeeCommandHandler(
     IEmployeeRepository employees,
@@ -48,6 +50,7 @@ internal sealed class UpdateEmployeeCommandHandler(
     IEmployeeRepository employees,
     EmployeeAssignmentResolver assignments,
     EmployeeScopeResolver scopes,
+    IUserContextService userContext,
     IUnitOfWork unitOfWork)
     : ICommandHandler<UpdateEmployeeCommand, Result<EmployeeDto>>
 {
@@ -58,6 +61,11 @@ internal sealed class UpdateEmployeeCommandHandler(
         if (employee is null)
         {
             return EmployeeErrors.NotFound;
+        }
+
+        if (await userContext.IsSelfAsync(employee.Id, cancellationToken))
+        {
+            return EmployeeErrors.SelfChange;
         }
 
         var code = OrgCodes.Normalize(command.EmployeeCode);
@@ -89,6 +97,7 @@ internal sealed class DeactivateEmployeeCommandHandler(
     IEmployeeRepository employees,
     IUserRepository users,
     EmployeeScopeResolver scopes,
+    IUserContextService userContext,
     IUnitOfWork unitOfWork,
     ILogger<DeactivateEmployeeCommandHandler> logger)
     : ICommandHandler<DeactivateEmployeeCommand, Result<EmployeeDto>>
@@ -100,6 +109,11 @@ internal sealed class DeactivateEmployeeCommandHandler(
         if (employee is null)
         {
             return EmployeeErrors.NotFound;
+        }
+
+        if (await userContext.IsSelfAsync(employee.Id, cancellationToken))
+        {
+            return EmployeeErrors.SelfChange;
         }
 
         if (!employee.IsActive)
@@ -135,6 +149,7 @@ internal sealed class DeactivateEmployeeCommandHandler(
 internal sealed class ReactivateEmployeeCommandHandler(
     IEmployeeRepository employees,
     EmployeeScopeResolver scopes,
+    IUserContextService userContext,
     IUnitOfWork unitOfWork,
     ILogger<ReactivateEmployeeCommandHandler> logger)
     : ICommandHandler<ReactivateEmployeeCommand, Result<EmployeeDto>>
@@ -146,6 +161,11 @@ internal sealed class ReactivateEmployeeCommandHandler(
         if (employee is null)
         {
             return EmployeeErrors.NotFound;
+        }
+
+        if (await userContext.IsSelfAsync(employee.Id, cancellationToken))
+        {
+            return EmployeeErrors.SelfChange;
         }
 
         if (employee.IsActive)

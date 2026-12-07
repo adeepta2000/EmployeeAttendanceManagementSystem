@@ -24,6 +24,10 @@ public sealed class EmployeeScope
 
     public bool Includes(long employeeId) => _employeeIds is null || _employeeIds.Contains(employeeId);
 
+    /// <summary>True if this scope sees everyone <paramref name="other"/> sees.</summary>
+    public bool Covers(EmployeeScope other) =>
+        IsCompanyWide || (!other.IsCompanyWide && other._employeeIds!.All(_employeeIds!.Contains));
+
     public override string ToString() =>
         IsCompanyWide ? "EmployeeScope(Company)" : $"EmployeeScope({_employeeIds!.Count} employees)";
 }

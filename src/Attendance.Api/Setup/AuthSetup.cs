@@ -1,6 +1,7 @@
 using System.Text;
 using Attendance.Api.Authorization;
 using Attendance.Application.Identity;
+using Attendance.Application.Identity.Abstractions;
 using Attendance.Domain.Identity;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -50,6 +51,29 @@ internal static class AuthSetup
                     // The default 5 minutes would stretch a 15-minute token by a third.
                     ClockSkew = TimeSpan.FromSeconds(30),
                     NameClaimType = AuthClaimTypes.Subject,
+                };
+
+                // A valid signature isn't enough: the account must still be active and the token's session not ended
+                // (security audit SA-04). One indexed query per request. A refused token is a 401, so the BFF
+                // refreshes, and a refresh of an ended session fails and signs the user out.
+                bearer.Events = new JwtBearerEvents
+                {
+                    OnTokenValidated = async context =>
+                    {
+                        var principal = context.Principal;
+                        if (!Guid.TryParse(principal?.FindFirst(AuthClaimTypes.Subject)?.Value, out var userId)
+                            || !Guid.TryParse(principal.FindFirst(AuthClaimTypes.SessionId)?.Value, out var sessionId))
+                        {
+                            context.Fail("The access token has no session.");
+                            return;
+                        }
+
+                        var sessions = context.HttpContext.RequestServices.GetRequiredService<IAccessSessionCheck>();
+                        if (!await sessions.IsLiveAsync(userId, sessionId, context.HttpContext.RequestAborted))
+                        {
+                            context.Fail("The session has ended or the account is inactive.");
+                        }
+                    },
                 };
             });
 

@@ -99,6 +99,13 @@ public static class Permissions
         public const string Write = "settings.write";
     }
 
+    /// <summary>
+    /// What every account needs for itself: its own record, punches, leave and corrections. Anyone who manages users
+    /// may grant these. Every other permission may be granted only by someone who holds it (security audit SA-01).
+    /// </summary>
+    public static IReadOnlySet<string> SelfService { get; } =
+        new HashSet<string>(StringComparer.Ordinal) { Employee.Read, Attendance.Punch, Regularization.Request, Leave.Apply };
+
     /// <summary>Every permission with its module (§2.1) and description, in display order.</summary>
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [

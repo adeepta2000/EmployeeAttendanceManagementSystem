@@ -19,6 +19,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { usePermissionCatalog, useRoleMutations, useRoles, useUser } from "@/lib/api/admin-queries"
 import type { PermissionInfo, Role } from "@/lib/api/admin-types"
 import { useErrorText, useMessageText } from "@/lib/api/errors"
+import { SelfServicePermissions } from "@/lib/permissions"
 import { ADMIN_REASON_MAX, roleSchema, ROLE_DESCRIPTION_MAX, ROLE_NAME_MAX } from "@/lib/schemas/admin"
 import { cn } from "@/lib/utils"
 
@@ -28,7 +29,8 @@ type Draft = Record<string, string[]>
  * The Roles tab of screen 33: the permission matrix (FR-8.2). A row per permission, grouped by module, a
  * column per role; ticking changes a draft, and one Save sends each changed role. Taking a permission away
  * needs a reason (§4.5), kept in the audit log. A role you hold can lose permissions here but never gain
- * them (separation of duties): its unticked boxes are disabled and say why.
+ * them (separation of duties), and nobody adds a permission they don't hold themselves, self-service ones
+ * aside (hold-to-grant, SA-01): such unticked boxes are disabled and say why. The API refuses both anyway.
  */
 export function PermissionMatrix() {
   const t = useTranslations("admin.roles")
@@ -144,8 +146,17 @@ export function PermissionMatrix() {
                       {list.map((role) => {
                         const on = granted(role).includes(permission.code)
                         const changed = on !== role.permissions.includes(permission.code)
-                        // A role you hold may lose permissions but never gain them; the API refuses it too.
-                        const locked = !on && heldRoleIds.has(role.id) && !role.permissions.includes(permission.code)
+                        // A role you hold may lose permissions but never gain them, and you add only what you hold
+                        // yourself (self-service permissions aside); the API refuses both too.
+                        const adding = !on && !role.permissions.includes(permission.code)
+                        const lockReason = !adding
+                          ? null
+                          : heldRoleIds.has(role.id)
+                            ? t("selfGrant")
+                            : !SelfServicePermissions.has(permission.code) && !session.permissions.includes(permission.code)
+                              ? t("notDelegable")
+                              : null
+                        const locked = lockReason !== null
                         const box = (
                           <Checkbox
                             checked={on}
@@ -169,7 +180,7 @@ export function PermissionMatrix() {
                                     {box}
                                   </span>
                                 </TooltipTrigger>
-                                <TooltipContent>{t("selfGrant")}</TooltipContent>
+                                <TooltipContent>{lockReason}</TooltipContent>
                               </Tooltip>
                             ) : (
                               box

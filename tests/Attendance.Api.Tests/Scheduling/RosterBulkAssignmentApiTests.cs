@@ -114,9 +114,9 @@ public sealed class RosterBulkAssignmentApiTests(AttendanceApiFactory api)
 
         var result = await BulkAsync(manager, org, shift, From, From.AddDays(6));
 
-        result.EmployeeCount.Should().Be(2, "Nusrat and Rafiq; the outsider isn't in her tree");
-        (await RowsAsync(nusrat, rafiq)).Should().HaveCount(14);
-        (await RowsAsync(outsider)).Should().BeEmpty();
+        result.EmployeeCount.Should().Be(1, "Rafiq; the outsider isn't in her tree and nobody rosters themselves (SA-12)");
+        (await RowsAsync(rafiq)).Should().HaveCount(7);
+        (await RowsAsync(nusrat, outsider)).Should().BeEmpty();
     }
 
     [Fact]

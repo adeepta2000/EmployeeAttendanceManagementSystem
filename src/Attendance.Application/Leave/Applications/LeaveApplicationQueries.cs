@@ -111,7 +111,10 @@ internal sealed class PreviewLeaveApplicationQueryHandler(
 }
 
 internal sealed class GetLeaveApplicationQueryHandler(
-    ILeaveApplicationRepository applications, EmployeeScopeResolver scopes, LeaveApplicationBalances balances)
+    ILeaveApplicationRepository applications,
+    EmployeeScopeResolver scopes,
+    IUserContextService userContext,
+    LeaveApplicationBalances balances)
     : IQueryHandler<GetLeaveApplicationQuery, Result<LeaveApplicationDto>>
 {
     public async Task<Result<LeaveApplicationDto>> HandleAsync(GetLeaveApplicationQuery query, CancellationToken cancellationToken)
@@ -122,12 +125,14 @@ internal sealed class GetLeaveApplicationQueryHandler(
             return LeaveErrors.NotFound;
         }
 
+        var current = await userContext.GetCurrentAsync(cancellationToken);
         var after = await balances.AfterApprovalAsync([application], cancellationToken);
-        return application.ToDto() with { Balances = after.GetValueOrDefault(application.Id) };
+        return application.ToDto().ForReader(current, application) with { Balances = after.GetValueOrDefault(application.Id) };
     }
 }
 
-internal sealed class GetLeaveAttachmentQueryHandler(ILeaveApplicationRepository applications, EmployeeScopeResolver scopes, IFileStore files)
+internal sealed class GetLeaveAttachmentQueryHandler(
+    ILeaveApplicationRepository applications, EmployeeScopeResolver scopes, IUserContextService userContext, IFileStore files)
     : IQueryHandler<GetLeaveAttachmentQuery, Result<LeaveAttachment>>
 {
     public async Task<Result<LeaveAttachment>> HandleAsync(GetLeaveAttachmentQuery query, CancellationToken cancellationToken)
@@ -135,6 +140,13 @@ internal sealed class GetLeaveAttachmentQueryHandler(ILeaveApplicationRepository
         var scope = await scopes.GetEmployeeScopeAsync(cancellationToken);
         var application = await applications.FindAsync(query.PublicId, scope, cancellationToken);
         if (application is null)
+        {
+            return LeaveErrors.NotFound;
+        }
+
+        // The document may be medical: it is for the applicant and the people who decide leave (SA-14). Anyone else
+        // in scope gets the same 404 as for an application they can't see.
+        if (!LeavePrivacy.MayReadPrivate(await userContext.GetCurrentAsync(cancellationToken), application))
         {
             return LeaveErrors.NotFound;
         }
@@ -174,9 +186,25 @@ internal sealed class ListLeaveApplicationsQueryHandler(
 
         var scope = await scopes.GetEmployeeScopeAsync(cancellationToken);
         var page = await applications.ListAsync(query, scope, inbox, cancellationToken);
+        var reader = await userContext.GetCurrentAsync(cancellationToken);
         var after = await balances.AfterApprovalAsync(page.Items, cancellationToken);
-        return page.Map(a => a.ToDto() with { Balances = after.GetValueOrDefault(a.Id) });
+        return page.Map(a => a.ToDto().ForReader(reader, a) with { Balances = after.GetValueOrDefault(a.Id) });
     }
+}
+
+/// <summary>
+/// Need to know (security audit SA-14): an application's reason and document may be medical, so they are for the
+/// applicant and for holders of <c>leave.approve</c> (who already have the applicant in scope). Others who can see the
+/// application through <c>employee.read</c>, such as the IT admin or a custom reporting role, see that it exists, its
+/// dates and status, but not why.
+/// </summary>
+internal static class LeavePrivacy
+{
+    public static bool MayReadPrivate(UserContext reader, LeaveApplication application) =>
+        reader.EmployeeId == application.EmployeeId || reader.HasPermission(Permissions.Leave.Approve);
+
+    public static LeaveApplicationDto ForReader(this LeaveApplicationDto dto, UserContext reader, LeaveApplication application) =>
+        MayReadPrivate(reader, application) ? dto : dto with { Reason = null };
 }
 
 /// <summary>

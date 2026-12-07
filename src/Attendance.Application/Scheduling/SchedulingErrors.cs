@@ -47,6 +47,10 @@ public static class RosterErrors
 
     public static readonly Error DepartmentNotFound = new("roster.department_not_found", "The department was not found.", ErrorType.Validation);
 
+    /// <summary>Separation of duties: nobody changes their own roster or schedule (it decides their paid days).</summary>
+    public static readonly Error SelfChange = new(
+        "roster.self_change", "You can't change your own roster or schedule. Ask your manager or HR.", ErrorType.Forbidden);
+
     public static readonly Error BeforeJoining = new(
         "roster.before_joining", "The employee hadn't joined yet on that date.", ErrorType.Validation);
 

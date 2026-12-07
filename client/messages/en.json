@@ -2392,6 +2392,7 @@
       "yours": "yours",
       "cell": "{role}: {permission}",
       "selfGrant": "You hold this role, so you can take permissions away from it but not add them. Ask another administrator.",
+      "notDelegable": "You can only grant permissions you hold yourself. Ask someone who holds it.",
       "pending": "Unsaved permission changes",
       "pendingSummary": "{roles, plural, one {# role} other {# roles}} changed: {added} added, {removed} removed.",
       "discard": "Discard",

@@ -44,7 +44,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
 async function loadShellUser(session: Session): Promise<ShellUser> {
   if (!session.employeeId) return { name: null, employeeCode: null, employeeId: null }
-  const employee = await serverGet<Employee>(`/api/employees/${session.employeeId}`)
+  const employee = await serverGet<Employee>(`/api/employees/${encodeURIComponent(session.employeeId)}`)
   return {
     name: employee?.fullName ?? null,
     employeeCode: employee?.employeeCode ?? null,

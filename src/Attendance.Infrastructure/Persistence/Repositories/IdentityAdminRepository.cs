@@ -54,7 +54,11 @@ internal sealed class IdentityAdminRepository(AttendanceDbContext db, TimeProvid
     public async Task<IReadOnlyList<Role>> FindRolesAsync(IReadOnlyCollection<Guid> publicIds, CancellationToken cancellationToken)
     {
         var ids = publicIds.ToArray();
-        return await db.Roles.Where(r => EF.Parameter(ids).Contains(r.PublicId)).ToListAsync(cancellationToken);
+        // With their live grants, for the hold-to-grant check (SA-01).
+        return await db.Roles
+            .Include(r => r.RolePermissions).ThenInclude(rp => rp.Permission)
+            .Where(r => EF.Parameter(ids).Contains(r.PublicId))
+            .ToListAsync(cancellationToken);
     }
 
     public Task<Role?> FindRoleForUpdateAsync(Guid publicId, CancellationToken cancellationToken) =>
@@ -115,13 +119,13 @@ internal sealed class IdentityAdminRepository(AttendanceDbContext db, TimeProvid
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<(long Id, bool IsActive, bool HasLogin)?> FindEmployeeForLinkAsync(Guid publicId, CancellationToken cancellationToken)
+    public async Task<(long Id, bool IsActive, bool HasLogin, string? Email)?> FindEmployeeForLinkAsync(Guid publicId, CancellationToken cancellationToken)
     {
         var employee = await db.Employees.AsNoTracking()
             .Where(e => e.PublicId == publicId)
-            .Select(e => new { e.Id, e.IsActive, HasLogin = db.Users.Any(u => u.EmployeeId == e.Id) })
+            .Select(e => new { e.Id, e.IsActive, HasLogin = db.Users.Any(u => u.EmployeeId == e.Id), e.Email })
             .SingleOrDefaultAsync(cancellationToken);
-        return employee is null ? null : (employee.Id, employee.IsActive, employee.HasLogin);
+        return employee is null ? null : (employee.Id, employee.IsActive, employee.HasLogin, employee.Email);
     }
 
     public void AddUser(User user) => db.Users.Add(user);
